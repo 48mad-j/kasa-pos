@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modul 2 (#04): Scan Barcode Viewfinder Datar + Jeda 2 dtk + Laci Keranjang Live -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/dokan_scanner_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Header Viewfinder -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingVertical="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_dokan_scanner_frame"
+                android:fontFamily="@font/open_sans_semibold"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp"
+                android:text="Scan Aktif · Jeda 2 dtk"
+                android:textColor="@color/dokan_scanner_accent"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScannerFlash"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/touch_target_min"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="Flash"
+                android:textAllCaps="false"
+                android:textColor="@color/dokan_scanner_text"
+                android:textSize="13sp"
+                app:icon="@drawable/ic_flash"
+                app:iconTint="@color/dokan_scanner_accent" />
+        </LinearLayout>
+
+        <!-- Frame Viewfinder Datar tanpa gradien/glow -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+            android:background="@drawable/bg_dokan_scanner_frame"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <ImageView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_barcode"
+                app:tint="@color/dokan_scanner_accent" />
+
+            <View
+                android:layout_width="160dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="10dp"
+                android:background="@color/dokan_scanner_accent" />
+
+            <TextView
+                android:id="@+id/tvScannerStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="Arahkan scanner HID atau ketik kode barcode lalu tekan Scan"
+                android:textColor="@color/dokan_scanner_text"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etScannerBarcode"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_dokan_card"
+                    android:fontFamily="monospace"
+                    android:hint="Kode barcode"
+                    android:imeOptions="actionDone"
+                    android:inputType="text"
+                    android:paddingHorizontal="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/dokan_text"
+                    android:textColorHint="@color/dokan_muted"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnScannerSubmit"
+                    style="@style/Widget.Dokan.Button.Primary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginStart="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="Scan" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Laci Keranjang Live di bagian bawah -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_dokan_bottom_sheet"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingVertical="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvScannerCartCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
+                    android:text="Keranjang Live: 0 item"
+                    android:textColor="@color/dokan_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvScannerCartTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:fontFeatureSettings="tnum"
+                    android:text="Rp0"
+                    android:textColor="@color/dokan_primary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScannerProceedCheckout"
+                style="@style/Widget.Dokan.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Lanjutkan ke Pembayaran" />
+        </LinearLayout>
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

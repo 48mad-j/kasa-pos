@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preview Redesign Total UX: KASA POS Buku Kas Tinta &amp; Kertas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="vp-phone text-normal">
+  <!-- Bilah Simulasi Preview -->
+  <header class="stage-bar" aria-label="Pengaturan simulasi preview">
+    <div class="stage-bar-inner">
+      <div class="stage-brand">
+        <span class="stage-stamp" aria-hidden="true">BK</span>
+        <div class="stage-brand-text">
+          <h1 class="stage-title">Preview Redesign Total UX: KASA POS</h1>
+          <span class="stage-sub">Buku Kas Tinta &amp; Kertas · Data simulasi preview</span>
+        </div>
+      </div>
+
+      <div class="stage-controls" role="group" aria-label="Pilih ukuran layar, peran, alur, dan kondisi data">
+        <div class="ctrl-group" role="group" aria-label="Ukuran layar preview">
+          <button type="button" class="ctrl-btn is-active" data-vp="phone" aria-pressed="true">Ponsel 390px</button>
+          <button type="button" class="ctrl-btn" data-vp="tablet" aria-pressed="false">Tablet 768px</button>
+          <button type="button" class="ctrl-btn" data-vp="wide" aria-pressed="false">Lebar 1140px</button>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Simulasi peran RBAC">
+          <button type="button" class="ctrl-btn is-active" data-role="MASTER" aria-pressed="true">Master (4 tab)</button>
+          <button type="button" class="ctrl-btn" data-role="KASIR" aria-pressed="false">Kasir (3 tab)</button>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Alur layar">
+          <button type="button" class="ctrl-btn" data-route="setup" aria-pressed="false">Setup 3-langkah</button>
+          <button type="button" class="ctrl-btn" data-route="login" aria-pressed="false">Login PIN</button>
+          <button type="button" class="ctrl-btn is-active" data-route="main" aria-pressed="true">Meja kasir</button>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Kondisi state layar">
+          <label class="sr-only" for="selectStateMode">Kondisi data</label>
+          <select id="selectStateMode" class="ctrl-select" aria-label="Kondisi data layar">
+            <option value="ready" selected>Data simulasi</option>
+            <option value="empty">State kosong</option>
+            <option value="loading">State memuat</option>
+            <option value="error">State galat</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Ukuran teks">
+          <button type="button" class="ctrl-btn is-active" data-scale="normal" aria-pressed="true">1.0x</button>
+          <button type="button" class="ctrl-btn" data-scale="large" aria-pressed="false">1.12x</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Panggung Perangkat -->
+  <div class="stage-workspace">
+    <div id="deviceFrame" class="device-frame" role="region" aria-label="Pratinjau antarmuka aplikasi KASA POS">
+
+      <!-- ==================== LAYAR 0: SETUP WIZARD 3 LANGKAH ==================== -->
+      <section id="screenSetup" class="screen-root" hidden aria-label="Setup toko pertama kali">
+        <div class="setup-top-band">
+          <div class="hero-top-row">
+            <span class="monogram-box" aria-hidden="true">BK</span>
+            <div class="hero-title-col">
+              <h2 class="hero-h1-compact">Atur toko baru</h2>
+              <p class="hero-sub-dark">100% offline · SQLite lokal v3</p>
+            </div>
+            <button type="button" id="btnSetupRestoreTop" class="btn-dark-pill">Pulihkan backup</button>
+          </div>
+
+          <!-- Progress Stepper 3 Langkah -->
+          <ol id="setupStepper" class="wizard-stepper" aria-label="Langkah setup toko">
+            <li class="wizard-step is-active" data-step-ind="1"><span>1</span>Toko &amp; Master</li>
+            <li class="wizard-step" data-step-ind="2"><span>2</span>Pemulihan</li>
+            <li class="wizard-step" data-step-ind="3"><span>3</span>Kasir</li>
+          </ol>
+        </div>
+
+        <div class="setup-body">
+          <!-- Pratinjau Kartu Identitas Toko Live -->
+          <div class="setup-live-preview">
+            <span id="setupPrevMono" class="monogram-box-sm" aria-hidden="true">TS</span>
+            <div class="setup-prev-meta">
+              <strong id="setupPrevStore">Toko Sembako Simulasi</strong>
+              <span id="setupPrevMeta">Pemilik: Hendra (Simulasi) · Plan Free (Lokal)</span>
+            </div>
+            <span class="stamp-tag is-green">Offline</span>
+          </div>
+
+          <form id="formSetup" class="setup-form" novalidate>
+            <!-- Langkah 1 -->
+            <div id="setupStep1" class="ledger-card setup-step-pane">
+              <h3 class="card-section-title">Identitas toko dan PIN pemilik (Master)</h3>
+              <div class="field-row">
+                <label class="field-label" for="setupStoreName">Nama toko</label>
+                <input id="setupStoreName" class="field-input" type="text" value="Toko Sembako Simulasi" required>
+              </div>
+              <div class="field-grid-2">
+                <div class="field-row">
+                  <label class="field-label" for="setupOwnerName">Nama pemilik (Master)</label>
+                  <input id="setupOwnerName" class="field-input" type="text" value="Hendra (Simulasi)" required>
+                </div>
+                <div class="field-row">
+                  <label class="field-label" for="setupMasterPin">PIN Master (4 digit)</label>
+                  <input id="setupMasterPin" class="field-input tnum" type="password" inputmode="numeric" maxlength="4" value="1234" required>
+                </div>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Pilih paket operasional</span>
+                <div class="plan-pick-grid" role="radiogroup" aria-label="Pilih paket operasional">
+                  <button type="button" class="plan-pick-card is-selected" data-setup-plan="FREE" aria-pressed="true">
+                    <strong>Plan Free</strong>
+                    <span>100% lokal di 1 perangkat · backup JSON manual</span>
+                  </button>
+                  <button type="button" class="plan-pick-card" data-setup-plan="PRO" aria-pressed="false">
+                    <strong>Plan Pro</strong>
+                    <span>Multi-perangkat · outbox sinkronisasi cloud</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Langkah 2 -->
+            <div id="setupStep2" class="ledger-card setup-step-pane" hidden>
+              <h3 class="card-section-title">Pemulihan PIN Master tanpa internet</h3>
+              <p class="field-hint">Digunakan bila suatu saat lupa PIN Master. Jawaban disimpan terenkripsi lokal.</p>
+              <div class="field-row">
+                <label class="field-label" for="setupQuestion">Pertanyaan keamanan</label>
+                <input id="setupQuestion" class="field-input" type="text" value="Nama kota kelahiran?" required>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="setupAnswer">Jawaban pemulihan (min. 2 karakter)</label>
+                <input id="setupAnswer" class="field-input" type="text" value="Bandung" placeholder="Ketik jawaban yang mudah diingat" required>
+              </div>
+            </div>
+
+            <!-- Langkah 3 -->
+            <div id="setupStep3" class="ledger-card setup-step-pane" hidden>
+              <h3 class="card-section-title">Akun kasir pertama (opsional)</h3>
+              <p class="field-hint">Kasir dibatasi 3 tab (Kasir, Stok, Riwayat baca-saja) tanpa akses Profil dan Void. Boleh dikosongkan dan ditambah nanti.</p>
+              <div class="field-grid-2">
+                <div class="field-row">
+                  <label class="field-label" for="setupCashierName">Nama kasir</label>
+                  <input id="setupCashierName" class="field-input" type="text" placeholder="Contoh: Rina">
+                </div>
+                <div class="field-row">
+                  <label class="field-label" for="setupCashierPin">PIN kasir (4 digit)</label>
+                  <input id="setupCashierPin" class="field-input tnum" type="password" inputmode="numeric" maxlength="4" placeholder="4 digit angka">
+                </div>
+              </div>
+            </div>
+
+            <div id="setupError" class="inline-alert is-danger" hidden role="alert"></div>
+
+            <div class="wizard-nav-row">
+              <button type="button" id="btnSetupPrev" class="btn-outline" hidden>← Kembali</button>
+              <button type="button" id="btnSetupNext" class="btn-amber-cta wizard-next-btn">Lanjut →</button>
+              <button type="submit" id="btnSetupFinish" class="btn-amber-cta wizard-next-btn" hidden>Simpan &amp; mulai kasir</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== LAYAR 1: LOGIN PIN (SHIFT HANDOFF) ==================== -->
+      <section id="screenLogin" class="screen-root" hidden aria-label="Masuk shift dengan PIN 4 digit">
+        <div class="login-layout">
+          <div class="login-hero-pane">
+            <div class="hero-top-row">
+              <span id="loginMonogram" class="monogram-box" aria-hidden="true">TS</span>
+              <div class="hero-title-col">
+                <h2 id="loginStoreName" class="hero-h1-compact">Toko Sembako Simulasi</h2>
+                <p class="hero-sub-dark">Pilih kartu shift lalu masukkan 4 digit PIN</p>
+              </div>
+              <span class="stamp-pill-dark">Offline</span>
+            </div>
+
+            <div id="loginAccountList" class="account-grid" role="radiogroup" aria-label="Pilih akun pengguna"></div>
+
+            <div id="loginRoleScope" class="role-scope-box">
+              <strong id="loginRoleScopeTitle">Hak akses Master</strong>
+              <span id="loginRoleScopeDesc">Akses penuh 4 tab: Kasir, Stok, Riwayat + Void, dan Profil Master.</span>
+            </div>
+
+            <p id="loginPlanMeta" class="login-plan-meta">Offline (Plan Free) · 1 perangkat · PIN simulasi: 1234</p>
+          </div>
+
+          <div class="login-pad-pane">
+            <!-- Mode 1: Keypad PIN -->
+            <div id="loginPinPanel" class="login-pad-inner">
+              <div class="pin-head-row">
+                <p id="loginSelectedPrompt" class="pin-prompt">PIN Hendra (Master)</p>
+                <div id="loginAttemptsMeter" class="attempts-meter" aria-label="Sisa percobaan PIN"></div>
+              </div>
+
+              <div id="pinSlotRow" class="pin-slot-row" aria-live="polite" aria-label="Indikator 4 digit PIN">
+                <span class="pin-slot"></span>
+                <span class="pin-slot"></span>
+                <span class="pin-slot"></span>
+                <span class="pin-slot"></span>
+              </div>
+
+              <div id="loginErrorBanner" class="inline-alert is-danger" hidden role="alert"></div>
+
+              <div id="pinKeypad" class="pin-keypad" role="group" aria-label="Tombol angka PIN">
+                <button type="button" class="pin-key" data-digit="1">1</button>
+                <button type="button" class="pin-key" data-digit="2">2</button>
+                <button type="button" class="pin-key" data-digit="3">3</button>
+                <button type="button" class="pin-key" data-digit="4">4</button>
+                <button type="button" class="pin-key" data-digit="5">5</button>
+                <button type="button" class="pin-key" data-digit="6">6</button>
+                <button type="button" class="pin-key" data-digit="7">7</button>
+                <button type="button" class="pin-key" data-digit="8">8</button>
+                <button type="button" class="pin-key" data-digit="9">9</button>
+                <button type="button" class="pin-key pin-key-util" id="btnPinClear" aria-label="Bersihkan PIN">C</button>
+                <button type="button" class="pin-key" data-digit="0">0</button>
+                <button type="button" class="pin-key pin-key-util" id="btnPinBack" aria-label="Hapus satu digit">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+                </button>
+              </div>
+
+              <button type="button" id="btnShowRecoveryInline" class="btn-text-indigo">Lupa PIN Master?</button>
+            </div>
+
+            <!-- Mode 2: Pemulihan PIN Inline (tanpa popup terpisah) -->
+            <div id="loginRecoveryPanel" class="login-recovery-inner" hidden>
+              <button type="button" id="btnBackToPin" class="btn-back-inline">← Kembali ke keypad PIN</button>
+              <h3 class="card-section-title" style="margin-top:4px;">Pulihkan PIN Master (offline)</h3>
+              <p id="recQuestionLabel" class="field-hint">Pertanyaan: <strong>Nama kota kelahiran?</strong></p>
+              <div class="field-row">
+                <label class="field-label" for="inlineRecAnswer">Jawaban pemulihan (simulasi: Bandung)</label>
+                <input id="inlineRecAnswer" class="field-input" type="text" placeholder="Ketik jawaban pemulihan">
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="inlineRecNewPin">PIN Master baru (4 digit)</label>
+                <input id="inlineRecNewPin" class="field-input tnum" type="password" inputmode="numeric" maxlength="4" placeholder="4 digit angka">
+              </div>
+              <div id="inlineRecErr" class="inline-alert is-danger" hidden role="alert"></div>
+              <button type="button" id="btnInlineRecSubmit" class="btn-amber-cta btn-block">Simpan PIN baru</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LAYAR UTAMA (SHELL 4 TAB / 3 TAB RBAC) ==================== -->
+      <div id="screenMain" class="app-shell">
+        <!-- Rail Samping (Viewport Lebar >= 840px) -->
+        <nav id="sideRail" class="side-rail" aria-label="Navigasi utama samping">
+          <div class="rail-header">
+            <span id="railMonogram" class="monogram-box-sm" aria-hidden="true">TS</span>
+            <div class="rail-store-info">
+              <strong id="railStoreName" class="rail-store-name">Toko Sembako Simulasi</strong>
+              <span id="railRoleLabel" class="rail-role">Hendra · Master</span>
+            </div>
+          </div>
+
+          <div class="rail-nav-group">
+            <span class="rail-group-label">Meja kerja</span>
+            <button type="button" class="rail-item is-active" data-tab="kasir" aria-current="page">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="7" y1="15" x2="11" y2="15"/></svg>
+              <span>Kasir</span>
+            </button>
+            <button type="button" class="rail-item" data-tab="barang">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <span>Stok</span>
+              <span id="railLowBadge" class="nav-count-badge tnum" hidden>0</span>
+            </button>
+            <button type="button" class="rail-item" data-tab="transaksi">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              <span>Riwayat</span>
+            </button>
+            <button type="button" class="rail-item" data-tab="profil" id="railTabProfil">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              <span>Profil</span>
+            </button>
+          </div>
+
+          <div class="rail-footer">
+            <span class="stamp-offline">Offline lokal</span>
+            <button type="button" id="btnRailLogout" class="btn-outline btn-sm btn-block">Ganti shift</button>
+          </div>
+        </nav>
+
+        <!-- Kolom Konten Utama -->
+        <div class="shell-column">
+          <!-- Header Ringkas -->
+          <header class="app-topbar">
+            <div class="topbar-id">
+              <span id="topMonogram" class="monogram-box-sm" aria-hidden="true">TS</span>
+              <div class="topbar-meta">
+                <span id="topStoreName" class="topbar-store">Toko Sembako Simulasi</span>
+                <div class="topbar-sub-row">
+                  <span id="topUserRole" class="topbar-user">Hendra · Master</span>
+                  <span class="stamp-offline">Offline</span>
+                </div>
+              </div>
+            </div>
+            <div class="topbar-actions">
+              <button type="button" id="btnTopResetCart" class="icon-btn-box" hidden aria-label="Kosongkan slip belanja">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              </button>
+              <button type="button" id="btnTopLogout" class="btn-shift">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Shift</span>
+              </button>
+            </div>
+          </header>
+
+          <main id="mainContent" class="shell-main">
+            <!-- ==================== TAB 1: MEJA KASIR CEPAT ==================== -->
+            <section id="tabKasir" class="tab-panel kasir-layout" aria-label="Meja kasir dan katalog cepat">
+              <div class="kasir-catalog-col">
+                <div class="kasir-scroll-area">
+                  <div class="screen-head-compact">
+                    <h2 class="screen-title">Meja kasir</h2>
+                    <span class="sim-tag">Simulasi preview</span>
+                  </div>
+
+                  <!-- Strip Cepat: Sering Dibeli (dari transaksi nyata, 1 ketuk tambah) -->
+                  <div id="kasirQuickRailWrap" class="quick-rail-wrap">
+                    <div class="quick-rail-head">
+                      <span class="rail-micro-label">Sering dibeli (1 ketuk)</span>
+                      <span class="rail-micro-hint">Stok 0 tersembunyi sampai dicari</span>
+                    </div>
+                    <div id="kasirQuickRail" class="quick-rail"></div>
+                  </div>
+
+                  <!-- Chip Kategori -->
+                  <div id="kasirCategoryRow" class="chip-scroll-row" role="group" aria-label="Filter kategori barang"></div>
+
+                  <!-- Header Kolom Buku Kas -->
+                  <div class="ledger-table-head" aria-hidden="true">
+                    <span>Barang, satuan &amp; stok</span>
+                    <span>Harga &amp; tambah</span>
+                  </div>
+
+                  <!-- Daftar Katalog Buku Kas -->
+                  <div id="kasirListContainer" class="ledger-list-wrap"></div>
+                </div>
+
+                <!-- ZONA JEMPOL BAWAH: Cari + Scan + Slip Belanja -->
+                <div class="kasir-thumb-dock">
+                  <div class="thumb-search-row">
+                    <div class="search-box">
+                      <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <label class="sr-only" for="kasirSearchInput">Cari nama barang atau barcode</label>
+                      <input id="kasirSearchInput" class="search-input" type="search" placeholder="Cari barang atau scan barcode...">
+                    </div>
+                    <button type="button" id="btnOpenScanner" class="btn-indigo-icon" aria-label="Buka scanner barcode">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="15" y1="8" x2="15" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+                      <span class="scan-btn-label">Scan</span>
+                    </button>
+                  </div>
+
+                  <!-- Slip Belanja Ponsel (tepat di bawah jari saat keranjang terisi) -->
+                  <div id="phoneCartBar" class="phone-cart-bar" hidden>
+                    <button type="button" id="btnOpenSlipReview" class="cart-bar-summary">
+                      <span id="phoneCartBadge" class="cart-count-badge tnum">0 item · Tinjau</span>
+                      <strong id="phoneCartTotal" class="cart-bar-total tnum">Rp0</strong>
+                    </button>
+                    <button type="button" id="btnOpenExpressPay" class="btn-amber-cta btn-cart-pay">Bayar →</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panel Kanan Tablet/Lebar: Kertas Nota Live -->
+              <aside id="tabletCartAside" class="kasir-cart-col" aria-label="Kertas nota live dan pembayaran">
+                <div id="tabletCartHost" class="cart-pane-host"></div>
+              </aside>
+            </section>
+
+            <!-- ==================== TAB 2: STOK (EXCEPTION-FIRST) ==================== -->
+            <section id="tabBarang" class="tab-panel" hidden aria-label="Stok dan harga barang">
+              <div class="screen-head-bar">
+                <div class="screen-head-text">
+                  <h2 class="screen-title">Buku stok</h2>
+                  <p id="barangSummaryText" class="screen-sub tnum">0 produk aktif · 0 perlu kulakan</p>
+                </div>
+                <div class="screen-head-actions">
+                  <button type="button" id="btnOpenImport" class="icon-btn-box" aria-label="Import barang massal CSV">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline x1="9" y1="15" x2="12" y2="12 15 15"/></svg>
+                  </button>
+                  <button type="button" id="btnAddProduct" class="btn-amber-cta btn-compact">+ Barang</button>
+                </div>
+              </div>
+
+              <!-- Baris Triase Pengecualian (langsung jadi filter 1-ketuk) -->
+              <div id="barangTriageStrip" class="triage-strip" role="group" aria-label="Filter cepat kondisi stok"></div>
+
+              <!-- Search + Kulakan CTA Kontekstual -->
+              <div class="search-action-row">
+                <div class="search-box">
+                  <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <label class="sr-only" for="barangSearchInput">Cari nama, kategori, atau barcode</label>
+                  <input id="barangSearchInput" class="search-input" type="search" placeholder="Cari barang, kategori, atau barcode">
+                </div>
+                <button type="button" id="btnOpenKulakan" class="btn-amber-soft">
+                  <span id="kulakanBtnLabel">Kulakan</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+
+              <!-- Daftar Baris Gudang Expandable (bebas pengulangan tombol di tiap baris) -->
+              <div id="barangListContainer" class="inventory-ledger"></div>
+            </section>
+
+            <!-- ==================== TAB 3: RIWAYAT & KASBON (MASTER-DETAIL) ==================== -->
+            <section id="tabTransaksi" class="tab-panel trx-workspace" hidden aria-label="Riwayat transaksi dan buku kasbon">
+              <div class="trx-master-col">
+                <div class="screen-head-compact">
+                  <h2 class="screen-title">Riwayat &amp; kasbon</h2>
+                  <span id="trxRolePill" class="stamp-tag is-indigo">Master</span>
+                </div>
+
+                <div class="segmented-bar" role="tablist" aria-label="Mode riwayat atau buku kasbon">
+                  <button type="button" id="btnModeHistory" class="seg-btn is-active" role="tab" aria-selected="true">Riwayat nota</button>
+                  <button type="button" id="btnModeKasbon" class="seg-btn" role="tab" aria-selected="false">Buku kasbon</button>
+                </div>
+
+                <!-- Ringkasan Harian (Riwayat) atau Hero Piutang (Kasbon) -->
+                <div id="trxPulseStrip" class="pulse-strip"></div>
+
+                <!-- Filter Bar -->
+                <div id="trxFilterRow" class="chip-scroll-row" role="group" aria-label="Filter transaksi atau kasbon"></div>
+
+                <!-- Daftar Transaksi / Kasbon -->
+                <div id="transaksiListContainer" class="trx-list-wrap"></div>
+              </div>
+
+              <!-- Panel Detail Kanan (otomatis tampil di Tablet & Lebar) -->
+              <aside id="trxDetailAside" class="trx-detail-col" aria-label="Detail nota atau kartu kasbon terpilih">
+                <div id="trxDetailHost" class="detail-pane-host"></div>
+              </aside>
+            </section>
+
+            <!-- ==================== TAB 4: MEJA PEMILIK / PROFIL (MASTER-DETAIL) ==================== -->
+            <section id="tabProfil" class="tab-panel profil-workspace" hidden aria-label="Meja pemilik dan pengaturan toko">
+              <div id="profilMenuCol" class="profil-menu-col">
+                <div class="screen-head-compact">
+                  <h2 class="screen-title">Meja pemilik</h2>
+                  <span class="stamp-tag is-indigo">Khusus Master</span>
+                </div>
+
+                <!-- Kartu Denyut Keuangan Akrual Live (langsung terlihat tanpa menggali menu) -->
+                <div class="owner-pulse-card">
+                  <div class="owner-pulse-top">
+                    <div class="owner-store-badge">
+                      <span id="profilMonogram" class="monogram-box-sm is-amber" aria-hidden="true">TS</span>
+                      <div class="owner-store-meta">
+                        <strong id="profilStoreName">Toko Sembako Simulasi</strong>
+                        <span id="profilStoreMeta">Hendra (Master) · Plan Free · Offline</span>
+                      </div>
+                    </div>
+                    <button type="button" id="btnProfilEditHero" class="btn-dark-pill">Edit toko</button>
+                  </div>
+                  <div class="owner-kpi-row">
+                    <div class="owner-kpi">
+                      <span>Laba bersih (Des 2026)</span>
+                      <strong id="profilKpiProfit" class="tnum">Rp0</strong>
+                    </div>
+                    <div class="owner-kpi">
+                      <span>Piutang kasbon</span>
+                      <strong id="profilKpiDebt" class="tnum is-amber-val">Rp0</strong>
+                    </div>
+                  </div>
+                  <button type="button" class="btn-amber-cta btn-block btn-compact" data-owner-panel="profitLoss">Buka laporan laba/rugi &amp; grafik →</button>
+                </div>
+
+                <!-- Navigasi Pengaturan Ringkas -->
+                <div class="owner-menu-groups">
+                  <h3 class="group-heading">Operasional toko</h3>
+                  <div class="menu-card">
+                    <button type="button" class="menu-row is-active-row" data-owner-panel="profitLoss">
+                      <span class="menu-row-text">
+                        <strong>Laporan laba/rugi akrual</strong>
+                        <span id="menuSubProfit" class="menu-sub-indigo tnum">Omzet, HPP snapshot, piutang, ekspor</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="storePin">
+                      <span class="menu-row-text">
+                        <strong>Akun toko &amp; PIN Master</strong>
+                        <span>Identitas toko, ambang stok, logo/QRIS, ubah PIN</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="cashiers">
+                      <span class="menu-row-text">
+                        <strong>Akun kasir</strong>
+                        <span id="menuSubCashiers">Kelola akun &amp; status kasir</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="auditLogs">
+                      <span class="menu-row-text">
+                        <strong>Log aktivitas stok &amp; harga (BR-02)</strong>
+                        <span>Catatan harga, stok masuk, retur, dan void</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                  </div>
+
+                  <h3 class="group-heading">Perangkat &amp; data</h3>
+                  <div class="menu-card">
+                    <button type="button" class="menu-row" data-owner-panel="receiptTemplate">
+                      <span class="menu-row-text">
+                        <strong>Template struk (58mm / 80mm)</strong>
+                        <span id="menuSubReceipt">Kertas 58mm · Header, footer &amp; live preview</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="bluetooth">
+                      <span class="menu-row-text">
+                        <strong>Scanner &amp; printer Bluetooth</strong>
+                        <span id="menuSubPrinter">Printer thermal ESC/POS &amp; scanner HID</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="backupPlan">
+                      <span class="menu-row-text">
+                        <strong>Backup lokal JSON &amp; paket</strong>
+                        <span>Skema DB v3, Plan Free/Pro, dan reset toko</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="diagnostics">
+                      <span class="menu-row-text">
+                        <strong>Log error &amp; diagnostik</strong>
+                        <span id="menuSubDiag" class="menu-sub-green">Status sistem sehat · 0 error</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <button type="button" class="menu-row" data-owner-panel="tour">
+                      <span class="menu-row-text">
+                        <strong>Panduan aplikasi (tur 10 langkah)</strong>
+                        <span>Ringkasan cepat seluruh modul KASA POS</span>
+                      </span>
+                      <span class="menu-chevron" aria-hidden="true">›</span>
+                    </button>
+                  </div>
+
+                  <div class="ledger-card text-scale-card">
+                    <div class="text-scale-meta">
+                      <strong>Ukuran teks</strong>
+                      <span>Normal 1.0x atau besar 1.12x</span>
+                    </div>
+                    <div class="segmented-mini" role="group" aria-label="Pilih ukuran teks">
+                      <button type="button" id="btnProfilScaleNormal" class="seg-mini-btn is-active" aria-pressed="true">Normal</button>
+                      <button type="button" id="btnProfilScaleLarge" class="seg-mini-btn" aria-pressed="false">Besar</button>
+                    </div>
+                  </div>
+
+                  <button type="button" id="btnProfilLogout" class="btn-danger-soft btn-block">Ganti shift / keluar</button>
+                </div>
+              </div>
+
+              <!-- Panel Detail Pengaturan (kanan di Tablet/Lebar, sub-halaman penuh di Ponsel) -->
+              <div id="profilDetailCol" class="profil-detail-col" aria-label="Panel pengaturan aktif">
+                <div class="subpage-bar">
+                  <button type="button" id="btnProfilBack" class="btn-back-inline">← Kembali ke Profil</button>
+                  <strong id="profilDetailTitle" class="subpage-title">Laporan laba/rugi akrual</strong>
+                </div>
+                <div id="profilDetailHost" class="profil-detail-host"></div>
+              </div>
+            </section>
+          </main>
+
+          <!-- Navigasi Bawah (Ponsel & Tablet < 840px) -->
+          <nav id="bottomBar" class="bottom-bar" aria-label="Navigasi utama bawah">
+            <button type="button" class="bottom-nav-item is-active" data-tab="kasir" aria-current="page">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="7" y1="15" x2="11" y2="15"/></svg>
+              <span>Kasir</span>
+            </button>
+            <button type="button" class="bottom-nav-item" data-tab="barang">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <span>Stok</span>
+              <span id="bottomLowDot" class="bottom-count-badge tnum" hidden>0</span>
+            </button>
+            <button type="button" class="bottom-nav-item" data-tab="transaksi">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              <span>Riwayat</span>
+            </button>
+            <button type="button" class="bottom-nav-item" data-tab="profil" id="bottomTabProfil">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              <span>Profil</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Modal / Bottom Sheet Dinamis -->
+      <div id="modalBackdrop" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-sheet">
+          <div class="modal-sheet-head">
+            <h3 id="modalTitle" class="modal-title">Judul</h3>
+            <button type="button" id="btnCloseModal" class="icon-btn-box" aria-label="Tutup dialog">✕</button>
+          </div>
+          <div id="modalBody" class="modal-sheet-body"></div>
+        </div>
+      </div>
+
+      <!-- Toast Notifikasi -->
+      <div id="toastRegion" class="toast-region" role="status" aria-live="polite" hidden></div>
+    </div>
+  </div>
+
+  <footer class="stage-footer">
+    <span>Preview lokal UX baru: Buku Kas Tinta &amp; Kertas (data simulasi preview) · Dokumen: <a href="../REDESIGN_BUKU_KAS.md">REDESIGN_BUKU_KAS.md</a></span>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

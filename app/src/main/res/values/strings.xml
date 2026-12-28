@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KASA POS</string>
+    <string name="tab_kasir">Kasir</string>
+    <string name="tab_barang">Barang</string>
+    <string name="tab_transaksi">Riwayat</string>
+    <string name="tab_profil">Profil</string>
+
+    <string name="setup_title">Setup Toko Pertama Kali</string>
+    <string name="setup_subtitle">100% Offline • SQLite Lokal v3 • Master &amp; Kasir</string>
+    <string name="setup_btn_finish">Simpan &amp; Mulai Kasir</string>
+    <string name="setup_btn_restore">Pulihkan dari File Backup JSON</string>
+
+    <string name="login_title">Masukkan 4 Digit PIN</string>
+    <string name="login_subtitle">Pilih kartu akun di atas lalu ketuk PIN</string>
+    <string name="login_forgot_pin">Lupa PIN?</string>
+
+    <string name="kasir_search_hint">Cari nama barang atau barcode…</string>
+    <string name="kasir_barcode_hint">Scan / ketik barcode produk</string>
+    <string name="kasir_cart_empty">Keranjang kosong. Ketuk + Tambah pada produk.</string>
+    <string name="kasir_btn_pay">Proses Pembayaran</string>
+
+    <string name="barang_search_hint">Cari nama, kategori, atau barcode…</string>
+    <string name="barang_btn_add">+ Barang</string>
+    <string name="barang_btn_kulakan">Daftar Kulakan</string>
+
+    <string name="transaksi_mode_history">Riwayat Transaksi</string>
+    <string name="transaksi_mode_kasbon">Buku Kasbon</string>
+
+    <string name="action_logout">Shift</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_close">Tutup</string>
+</resources>

@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modul 1 (#01-#02): Login PIN Tablet (>= 600dp) Split-Pane Dokan Warm Flat -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dokan_surface"
+    android:orientation="horizontal">
+
+    <!-- Panel Kiri (44%): Onboarding Toko, Segmented Role Master/Kasir & Hak Akses -->
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="44"
+        android:background="@color/dokan_panel"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/loginHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="28dp"
+            android:paddingVertical="28dp">
+
+            <FrameLayout
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_dokan_thumb_rounded">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_shopping_bag"
+                    app:tint="@color/dokan_primary" />
+
+                <TextView
+                    android:id="@+id/tvLoginStoreMonogram"
+                    android:layout_width="1dp"
+                    android:layout_height="1dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvLoginStoreName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:maxLines="2"
+                android:text="@string/app_name"
+                android:textColor="@color/dokan_text"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Pilih peran lalu masukkan 4 digit PIN"
+                android:textColor="@color/dokan_muted"
+                android:textSize="13sp" />
+
+            <ProgressBar
+                android:id="@+id/progressLoginLoading"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginTop="12dp"
+                android:indeterminateTint="@color/dokan_primary"
+                android:visibility="gone" />
+
+            <!-- Segmented Toggle Master / Kasir Dokan -->
+            <LinearLayout
+                android:id="@+id/panelRoleSegmented"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_dokan_segmented"
+                android:orientation="horizontal"
+                android:padding="4dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRoleMaster"
+                    style="@style/Widget.Dokan.Button.Segmented"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="Master" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRoleKasir"
+                    style="@style/Widget.Dokan.Button.Segmented"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="Kasir" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/scrollAccountCards"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/containerAccountCards"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/boxRoleScope"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_dokan_input"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
+
+                <TextView
+                    android:id="@+id/tvLoginRoleScopeTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:text="Hak akses Master (penuh)"
+                    android:textColor="@color/dokan_text"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvLoginRoleScopeDesc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="4 tab aktif: Kasir, Barang, Riwayat + Void, dan Profil."
+                    android:textColor="@color/dokan_muted_on_soft"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLoginPlanPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_dokan_input"
+                android:fontFamily="@font/open_sans_medium"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="Offline (Plan Free) · 1 Perangkat"
+                android:textColor="@color/dokan_muted_on_soft"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Pemisah Vertikal 1dp Dokan -->
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/dokan_border" />
+
+    <!-- Panel Kanan (56%): Keypad Flat Dokan & Pemulihan Inline -->
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="56"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="32dp"
+            android:paddingVertical="24dp">
+
+            <LinearLayout
+                android:id="@+id/loginPinPanel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvSelectedUserLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:maxLines="1"
+                        android:text="@string/login_title"
+                        android:textColor="@color/dokan_text"
+                        android:textSize="16sp" />
+
+                    <LinearLayout
+                        android:id="@+id/containerAttemptsMeter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:contentDescription="Sisa percobaan PIN"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/pinDot1"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="7dp"
+                        android:background="@drawable/bg_pin_dot_empty" />
+
+                    <View
+                        android:id="@+id/pinDot2"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="7dp"
+                        android:background="@drawable/bg_pin_dot_empty" />
+
+                    <View
+                        android:id="@+id/pinDot3"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="7dp"
+                        android:background="@drawable/bg_pin_dot_empty" />
+
+                    <View
+                        android:id="@+id/pinDot4"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="7dp"
+                        android:background="@drawable/bg_pin_dot_empty" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvLoginStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_badge_danger"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:textColor="@color/dokan_danger_on_bg"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/keypadContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin1"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="1" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin2"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:layout_marginHorizontal="@dimen/pin_key_gap"
+                            android:text="2" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin3"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="3" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/pin_key_gap"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin4"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="4" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin5"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:layout_marginHorizontal="@dimen/pin_key_gap"
+                            android:text="5" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin6"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="6" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/pin_key_gap"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin7"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="7" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin8"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:layout_marginHorizontal="@dimen/pin_key_gap"
+                            android:text="8" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin9"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:text="9" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/pin_key_gap"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPinClear"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:contentDescription="Bersihkan semua digit PIN"
+                            android:text="C"
+                            android:textColor="@color/dokan_muted_on_soft"
+                            android:textSize="18sp"
+                            app:backgroundTint="@color/dokan_panel_soft" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPin0"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:layout_marginHorizontal="@dimen/pin_key_gap"
+                            android:text="0" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPinBackspace"
+                            style="@style/Widget.Dokan.PinKeyFlat"
+                            android:contentDescription="Hapus satu digit PIN"
+                            android:text=""
+                            app:backgroundTint="@color/dokan_panel_soft"
+                            app:icon="@drawable/ic_backspace"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconTint="@color/dokan_text" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnForgotMasterPin"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/login_forgot_pin"
+                    android:textAllCaps="false"
+                    android:textColor="@color/dokan_primary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <!-- Mode 2: Pemulihan PIN Master Inline -->
+            <LinearLayout
+                android:id="@+id/loginRecoveryPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBackToPin"
+                    style="@style/Widget.Dokan.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="Kembali ke keypad PIN"
+                    android:textColor="@color/dokan_primary" />
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Dokan.Card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="18dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/open_sans_bold"
+                            android:text="Pulihkan PIN Master (offline)"
+                            android:textColor="@color/dokan_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/tvRecQuestionLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Pertanyaan keamanan"
+                            android:textColor="@color/dokan_text"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Dokan.TextInputLayout"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:hint="Jawaban pemulihan">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etInlineRecAnswer"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:inputType="text"
+                                android:maxLines="1"
+                                android:textColor="@color/dokan_text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Dokan.TextInputLayout"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:hint="PIN Master baru (4 digit)">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etInlineRecNewPin"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
+                                android:inputType="numberPassword"
+                                android:maxLength="4"
+                                android:maxLines="1"
+                                android:textColor="@color/dokan_text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/tvInlineRecError"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_badge_danger"
+                            android:fontFamily="@font/open_sans_semibold"
+                            android:padding="10dp"
+                            android:textColor="@color/dokan_danger_on_bg"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnInlineRecSubmit"
+                            style="@style/Widget.Dokan.Button.Primary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="Simpan PIN baru" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

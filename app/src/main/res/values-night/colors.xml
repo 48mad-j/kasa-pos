@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sistem Desain Dokan Official Dark UI (5 Kode Hex Resmi + WCAG AA/AAA) -->
+    <color name="dokan_surface">#131211</color>
+    <color name="dokan_panel">#242220</color>
+    <color name="dokan_panel_soft">#3A3735</color>
+    <color name="dokan_border">#4A4643</color>
+
+    <color name="dokan_primary">#FFB4A3</color>
+    <color name="dokan_primary_pressed">#F29A86</color>
+    <color name="dokan_primary_soft">#3D241F</color>
+    <color name="dokan_on_primary">#131211</color>
+
+    <color name="dokan_text">#F3EFED</color>
+    <color name="dokan_muted">#CFC9C7</color>
+    <color name="dokan_muted_on_soft">#DDD8D6</color>
+
+    <!-- Semantik Dokan Dark -->
+    <color name="dokan_danger">#FCA5A5</color>
+    <color name="dokan_danger_on_bg">#FCA5A5</color>
+    <color name="dokan_danger_bg">#3D1C1C</color>
+    <color name="dokan_success">#86EFAC</color>
+    <color name="dokan_success_bg">#173324</color>
+    <color name="dokan_warning">#FCD34D</color>
+    <color name="dokan_warning_bg">#3B2912</color>
+
+    <!-- Wadah Pastel Lembut Mode Gelap (semua >= 7.7:1 AAA) -->
+    <color name="dokan_pastel_amber_bg">#3A2C16</color>
+    <color name="dokan_pastel_amber_fg">#FCD34D</color>
+    <color name="dokan_pastel_mint_bg">#173324</color>
+    <color name="dokan_pastel_mint_fg">#86EFAC</color>
+    <color name="dokan_pastel_peach_bg">#3D241F</color>
+    <color name="dokan_pastel_peach_fg">#FFB4A3</color>
+    <color name="dokan_pastel_teal_bg">#173135</color>
+    <color name="dokan_pastel_teal_fg">#7DD3DC</color>
+    <color name="dokan_pastel_sky_bg">#1A2D42</color>
+    <color name="dokan_pastel_sky_fg">#93C5FD</color>
+    <color name="dokan_pastel_lavender_bg">#2D2442</color>
+    <color name="dokan_pastel_lavender_fg">#C4B5FD</color>
+    <color name="dokan_pastel_olive_bg">#293318</color>
+    <color name="dokan_pastel_olive_fg">#BEF264</color>
+    <color name="dokan_pastel_slate_bg">#2E3236</color>
+    <color name="dokan_pastel_slate_fg">#CBD5E1</color>
+
+    <color name="dokan_scrim">#B3000000</color>
+    <color name="dokan_scanner_bg">#131211</color>
+    <color name="dokan_scanner_surface">#242220</color>
+    <color name="dokan_scanner_border">#4A4643</color>
+    <color name="dokan_scanner_text">#F3EFED</color>
+    <color name="dokan_scanner_accent">#FFB4A3</color>
+</resources>

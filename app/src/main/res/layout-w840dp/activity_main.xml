@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Host Utama Layar Lebar (>= 840dp): Rail Samping Dokan + Ruang Kerja Penuh -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dokan_surface">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <!-- Rail Navigasi Samping Datar Dokan dengan garis pemisah kanan 1dp -->
+        <LinearLayout
+            android:id="@+id/bottomNavContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_dokan_nav_rail"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.navigationrail.NavigationRailView
+                android:id="@+id/bottomNavigation"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:background="@android:color/transparent"
+                app:elevation="0dp"
+                app:itemActiveIndicatorStyle="@style/Widget.Dokan.BottomNavIndicator"
+                app:itemIconTint="@color/selector_bottom_nav"
+                app:itemTextColor="@color/selector_bottom_nav"
+                app:labelVisibilityMode="labeled"
+                app:menu="@menu/menu_bottom_nav" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Header Bersih Dokan -->
+            <LinearLayout
+                android:id="@+id/topAppBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/dokan_panel"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvTopStoreAvatar"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_dokan_thumb_rounded"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:text="KS"
+                    android:textColor="@color/dokan_pastel_peach_fg"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvTopStoreName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/open_sans_bold"
+                        android:maxLines="1"
+                        android:text="@string/app_name"
+                        android:textColor="@color/dokan_text"
+                        android:textSize="16sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvTopUserRole"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvTopOfflinePill"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_success"
+                            android:fontFamily="@font/open_sans_semibold"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="2dp"
+                            android:text="Offline lokal"
+                            android:textColor="@color/dokan_success"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnTopScanBarcode"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_header_icon_box"
+                    android:contentDescription="Scan barcode produk"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_barcode"
+                    android:visibility="gone"
+                    app:tint="@color/dokan_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnTopResetCart"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_header_icon_box"
+                    android:contentDescription="Kosongkan keranjang"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_refresh"
+                    android:visibility="gone"
+                    app:tint="@color/dokan_danger" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTopLogout"
+                    style="@style/Widget.Dokan.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:paddingHorizontal="14dp"
+                    android:text="Ganti shift"
+                    android:textColor="@color/dokan_text"
+                    android:textSize="12sp"
+                    app:cornerRadius="@dimen/radius_button"
+                    app:icon="@drawable/ic_lock"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/dokan_primary" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/topAppBarDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/dokan_border"
+                android:visibility="gone" />
+
+            <!-- Konten Layar Utama -->
+            <FrameLayout
+                android:id="@+id/fragmentContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Overlay Panduan Aplikasi / Tur 10 Langkah -->
+    <FrameLayout
+        android:id="@+id/tourOverlayRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/dokan_scrim"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="48dp"
+                android:paddingVertical="32dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Dokan.Card"
+                    android:layout_width="520dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    app:cardBackgroundColor="@color/dokan_panel"
+                    app:cardCornerRadius="@dimen/radius_card"
+                    app:strokeColor="@color/dokan_border"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="22dp">
+
+                        <TextView
+                            android:id="@+id/tvTourStepPill"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_badge_primary_soft"
+                            android:fontFamily="@font/open_sans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="Langkah 1 dari 10"
+                            android:textColor="@color/dokan_primary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvTourTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="@font/open_sans_bold"
+                            android:textColor="@color/dokan_text"
+                            android:textSize="18sp" />
+
+                        <TextView
+                            android:id="@+id/tvTourBody"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="4dp"
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="18dp"
+                            android:gravity="end"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnTourSkip"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="@dimen/touch_target_min"
+                                android:minHeight="@dimen/touch_target_min"
+                                android:text="Lewati"
+                                android:textAllCaps="false"
+                                android:textColor="@color/dokan_muted"
+                                android:textSize="14sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnTourNext"
+                                style="@style/Widget.Dokan.Button.Primary"
+                                android:layout_width="wrap_content"
+                                android:layout_height="@dimen/touch_target_min"
+                                android:layout_marginStart="8dp"
+                                android:minHeight="@dimen/touch_target_min"
+                                android:paddingHorizontal="20dp"
+                                android:text="Lanjut" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </FrameLayout>
+        </ScrollView>
+    </FrameLayout>
+
+</FrameLayout>

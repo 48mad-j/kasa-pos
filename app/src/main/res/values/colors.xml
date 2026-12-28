@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sistem Desain Dokan Light UI (Default Siang Hari, WCAG AA terverifikasi) -->
+    <color name="dokan_surface">#FAF8F7</color>
+    <color name="dokan_panel">#FFFFFF</color>
+    <color name="dokan_panel_soft">#F3EFEA</color>
+    <color name="dokan_border">#E8E2DE</color>
+
+    <color name="dokan_primary">#9E3A2B</color>
+    <color name="dokan_primary_pressed">#7F2D21</color>
+    <color name="dokan_primary_soft">#FAECE9</color>
+    <color name="dokan_on_primary">#FFFFFF</color>
+
+    <color name="dokan_text">#1C1917</color>
+    <color name="dokan_muted">#78716C</color>
+    <color name="dokan_muted_on_soft">#57534E</color>
+
+    <!-- Semantik Dokan Light -->
+    <color name="dokan_danger">#C83A3A</color>
+    <color name="dokan_danger_on_bg">#B32626</color>
+    <color name="dokan_danger_bg">#FDECEC</color>
+    <color name="dokan_success">#2F7A4D</color>
+    <color name="dokan_success_bg">#EAF5EE</color>
+    <color name="dokan_warning">#B45309</color>
+    <color name="dokan_warning_bg">#FEF3C7</color>
+
+    <!-- Wadah Pastel Lembut (Hub Profil 3-Kolom & Thumbnail Produk, semua >= 5.6:1 AA) -->
+    <color name="dokan_pastel_amber_bg">#FEF3DC</color>
+    <color name="dokan_pastel_amber_fg">#9A4A0B</color>
+    <color name="dokan_pastel_mint_bg">#E4F5EC</color>
+    <color name="dokan_pastel_mint_fg">#1F6B43</color>
+    <color name="dokan_pastel_peach_bg">#FCEBE6</color>
+    <color name="dokan_pastel_peach_fg">#9E3A2B</color>
+    <color name="dokan_pastel_teal_bg">#E3F3F5</color>
+    <color name="dokan_pastel_teal_fg">#176168</color>
+    <color name="dokan_pastel_sky_bg">#E6F1FC</color>
+    <color name="dokan_pastel_sky_fg">#1D548A</color>
+    <color name="dokan_pastel_lavender_bg">#F1ECFC</color>
+    <color name="dokan_pastel_lavender_fg">#5B3E96</color>
+    <color name="dokan_pastel_olive_bg">#EFF4E2</color>
+    <color name="dokan_pastel_olive_fg">#4B5E1E</color>
+    <color name="dokan_pastel_slate_bg">#ECEFF2</color>
+    <color name="dokan_pastel_slate_fg">#444C56</color>
+
+    <!-- Scrim & Viewfinder Scanner (tetap gelap agar kontras tinggi saat memindai) -->
+    <color name="dokan_scrim">#991C1917</color>
+    <color name="dokan_scanner_bg">#181615</color>
+    <color name="dokan_scanner_surface">#262321</color>
+    <color name="dokan_scanner_border">#4A4643</color>
+    <color name="dokan_scanner_text">#F3EFED</color>
+    <color name="dokan_scanner_accent">#FFB4A3</color>
+
+    <!-- Alias kompatibilitas legacy kasa_* -> Dokan Light -->
+    <color name="kasa_bg_canvas">@color/dokan_surface</color>
+    <color name="kasa_surface_card">@color/dokan_panel</color>
+    <color name="kasa_surface_soft">@color/dokan_panel_soft</color>
+    <color name="kasa_border_warm">@color/dokan_border</color>
+
+    <color name="kasa_forest_primary">@color/dokan_primary</color>
+    <color name="kasa_forest_dark">@color/dokan_primary</color>
+    <color name="kasa_forest_soft">@color/dokan_primary_soft</color>
+    <color name="kasa_mint_highlight">@color/dokan_on_primary</color>
+
+    <color name="kasa_amber_cta">@color/dokan_primary</color>
+    <color name="kasa_amber_on_dark">@color/dokan_on_primary</color>
+    <color name="kasa_terracotta_cta">@color/dokan_primary</color>
+
+    <color name="kasa_green_stamp">@color/dokan_success</color>
+    <color name="kasa_green_soft">@color/dokan_success_bg</color>
+    <color name="kasa_danger_stamp">@color/dokan_danger_on_bg</color>
+    <color name="kasa_terracotta_dark">@color/dokan_danger_on_bg</color>
+    <color name="kasa_terracotta_soft">@color/dokan_danger_bg</color>
+    <color name="kasa_ochre_warning">@color/dokan_warning</color>
+    <color name="kasa_ochre_soft">@color/dokan_warning_bg</color>
+
+    <color name="kasa_ink_primary">@color/dokan_text</color>
+    <color name="kasa_ink_muted">@color/dokan_muted</color>
+    <color name="kasa_dock_inactive">@color/dokan_muted</color>
+    <color name="kasa_dock_active_fg">@color/dokan_primary</color>
+    <color name="kasa_dock_inactive_nav">@color/dokan_muted</color>
+    <color name="kasa_dock_active_indicator">@color/dokan_primary_soft</color>
+    <color name="kasa_white">@color/dokan_on_primary</color>
+    <color name="kasa_scrim_dark">@color/dokan_scrim</color>
+
+    <color name="kasa_on_dark_pill_bg">@color/dokan_panel_soft</color>
+    <color name="kasa_on_dark_pill_stroke">@color/dokan_border</color>
+    <color name="kasa_on_dark_card_bg">@color/dokan_panel_soft</color>
+    <color name="kasa_on_dark_card_stroke">@color/dokan_border</color>
+    <color name="kasa_on_terracotta_pill_bg">@color/dokan_primary</color>
+
+    <color name="kasa_cat_sembako">@color/dokan_pastel_amber_fg</color>
+    <color name="kasa_cat_kebutuhan">@color/dokan_pastel_teal_fg</color>
+    <color name="kasa_cat_minuman">@color/dokan_pastel_sky_fg</color>
+    <color name="kasa_cat_mie">@color/dokan_pastel_peach_fg</color>
+    <color name="kasa_cat_umum">@color/dokan_pastel_slate_fg</color>
+
+    <!-- Alias kompatibilitas legacy nata_* -->
+    <color name="nata_primary">@color/dokan_primary</color>
+    <color name="nata_primary_pressed">@color/dokan_primary_pressed</color>
+    <color name="nata_primary_soft">@color/dokan_primary_soft</color>
+    <color name="nata_primary_border">@color/dokan_border</color>
+    <color name="nata_background">@color/dokan_surface</color>
+    <color name="nata_surface">@color/dokan_panel</color>
+    <color name="nata_text_primary">@color/dokan_text</color>
+    <color name="nata_text_secondary">@color/dokan_muted</color>
+    <color name="nata_text_muted">@color/dokan_muted</color>
+    <color name="nata_border">@color/dokan_border</color>
+    <color name="nata_success">@color/dokan_success</color>
+    <color name="nata_success_soft">@color/dokan_success_bg</color>
+    <color name="nata_warning">@color/dokan_warning</color>
+    <color name="nata_warning_soft">@color/dokan_warning_bg</color>
+    <color name="nata_danger">@color/dokan_danger_on_bg</color>
+    <color name="nata_danger_soft">@color/dokan_danger_bg</color>
+    <color name="nata_white">@color/dokan_on_primary</color>
+</resources>

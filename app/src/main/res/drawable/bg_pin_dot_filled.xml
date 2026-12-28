@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kotak indikator PIN datar terisi Dokan (titik dokan_primary di tengah) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="48dp" android:height="48dp" />
+            <solid android:color="@color/dokan_primary_soft" />
+            <stroke android:width="1.5dp" android:color="@color/dokan_primary" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="@color/dokan_primary" />
+        </shape>
+    </item>
+</layer-list>

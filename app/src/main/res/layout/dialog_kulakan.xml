@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modul 3 (#14): Daftar Kulakan Supplier + Estimasi Modal + WA Supplier Dokan -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_dokan_bottom_sheet"
+    android:orientation="vertical">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:background="@color/dokan_border" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/open_sans_bold"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="12dp"
+        android:text="Daftar Kulakan Supplier"
+        android:textColor="@color/dokan_text"
+        android:textSize="18sp" />
+
+    <!-- Segmented Tab: Menipis | Semua Produk -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_dokan_segmented"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnKulakanTabLow"
+            style="@style/Widget.Dokan.Button.Segmented"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="Stok Tipis" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnKulakanTabAll"
+            style="@style/Widget.Dokan.Button.Segmented"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="Semua Produk" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:minHeight="240dp">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvKulakanList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingBottom="12dp" />
+
+        <TextView
+            android:id="@+id/tvKulakanEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:paddingHorizontal="24dp"
+            android:text="Semua stok aman. Pilih tab &quot;Semua Produk&quot; untuk membuat daftar kulakan manual."
+            android:textColor="@color/dokan_muted"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/dokan_border" />
+
+    <!-- Footer Sticky Datar Dokan -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/dokan_panel"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingVertical="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvKulakanSelectedCount"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:text="Total Estimasi Modal (0 barang)"
+                android:textColor="@color/dokan_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvKulakanTotalCapital"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:fontFeatureSettings="tnum"
+                android:text="Rp0"
+                android:textColor="@color/dokan_primary"
+                android:textSize="19sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnKulakanRestock"
+                style="@style/Widget.Dokan.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="Stok Masuk" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnKulakanSendWa"
+                style="@style/Widget.Dokan.Button.Primary"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="Kirim WA Supplier" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>

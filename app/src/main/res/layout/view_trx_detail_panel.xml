@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel Detail Nota Dokan dengan Konfirmasi VOID Inline Khusus Master -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_dokan_bottom_sheet"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/screen_padding_horizontal">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvDetailInvoiceNo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:textColor="@color/dokan_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDetailStatusBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge_success"
+                android:fontFamily="@font/open_sans_semibold"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3dp"
+                android:text="Selesai"
+                android:textColor="@color/dokan_success"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Kertas Struk Thermal -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+
+            <com.nata.pos.demo.ui.common.ZigZagEdgeView
+                android:layout_width="match_parent"
+                android:layout_height="10dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/dokan_panel"
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp">
+
+                <TextView
+                    android:id="@+id/tvDetailReceiptBody"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:fontFeatureSettings="tnum"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/dokan_text"
+                    android:textIsSelectable="true"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <com.nata.pos.demo.ui.common.ZigZagEdgeView
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:tag="bottom" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvDetailMetaNotice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="@color/dokan_muted"
+            android:textSize="12sp" />
+
+        <!-- Aksi Cetak Ulang & Kirim WA -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDetailReprint"
+                style="@style/Widget.Dokan.Button.Primary"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="Cetak Struk"
+                app:icon="@drawable/ic_print"
+                app:iconGravity="textStart"
+                app:iconTint="@color/dokan_on_primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDetailShareWa"
+                style="@style/Widget.Dokan.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="Kirim WA"
+                app:icon="@drawable/ic_share"
+                app:iconGravity="textStart"
+                app:iconTint="@color/dokan_primary" />
+        </LinearLayout>
+
+        <!-- Tombol Pemicu VOID Khusus Master -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDetailOpenVoid"
+            style="@style/Widget.Dokan.Button.TonalDanger"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/touch_target_min"
+            android:layout_marginTop="10dp"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="Batalkan transaksi (Void)"
+            android:visibility="gone" />
+
+        <!-- Panel Konfirmasi VOID Inline -->
+        <LinearLayout
+            android:id="@+id/panelInlineVoidBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_badge_danger"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:text="Konfirmasi Void (tanpa hard-delete)"
+                android:textColor="@color/dokan_danger_on_bg"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Stok barang akan dikembalikan otomatis (VOID_RESTORE) dan nota tetap tercatat dengan status Void."
+                android:textColor="@color/dokan_text"
+                android:textSize="12sp" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Dokan.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:hint="Alasan pembatalan (min. 5 karakter)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etInlineVoidReason"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textCapSentences"
+                    android:maxLines="2"
+                    android:textColor="@color/dokan_text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                android:id="@+id/tvInlineVoidError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/open_sans_semibold"
+                android:textColor="@color/dokan_danger_on_bg"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancelInlineVoid"
+                    style="@style/Widget.Dokan.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="Batal" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnConfirmInlineVoid"
+                    style="@style/Widget.Dokan.Button.Danger"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="Konfirmasi Void" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Banner Read-Only untuk Kasir -->
+        <TextView
+            android:id="@+id/tvDetailKasirReadOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_badge_warning"
+            android:fontFamily="@font/open_sans_semibold"
+            android:padding="12dp"
+            android:text="Mode baca-saja (Kasir): hanya akun Master yang dapat melakukan pembatalan transaksi (Void)."
+            android:textColor="@color/dokan_warning"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

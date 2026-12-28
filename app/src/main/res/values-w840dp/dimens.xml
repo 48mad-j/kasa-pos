@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rentang Layar Lebar / Tablet Lanskap (>= 840dp) -->
+    <dimen name="screen_padding_horizontal">32dp</dimen>
+    <dimen name="form_padding_horizontal">160dp</dimen>
+    <dimen name="card_gap">14dp</dimen>
+    <dimen name="card_padding">16dp</dimen>
+    <dimen name="dock_margin_horizontal">180dp</dimen>
+    <dimen name="pin_key_size">72dp</dimen>
+    <dimen name="pin_key_gap">20dp</dimen>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sticky Cart Bar Dokan: solid dokan_primary + radius 12dp -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/dokan_primary" />
+    <corners android:radius="@dimen/radius_card" />
+</shape>

@@ -1,0 +1,2 @@
+-keep class com.nata.pos.core.data.local.entity.** { *; }
+-keep class com.nata.pos.core.data.local.model.** { *; }

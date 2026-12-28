@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rounded-Square FAB Dokan: radius 14dp + solid dokan_primary -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/dokan_primary" />
+    <corners android:radius="@dimen/radius_fab" />
+</shape>
