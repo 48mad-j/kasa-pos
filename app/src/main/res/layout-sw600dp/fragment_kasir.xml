@@ -1,135 +1,272 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 2 (#03): Kasir Tablet/Lebar (>= 600dp) Split-Pane 58% Katalog | 42% Checkout Live -->
+<!-- Kasir Tablet/Lebar (>= 600dp): Katalog Terpadu Kiri (60%) | Keranjang Live Kanan (40%) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/dokan_surface"
+    android:background="@color/dokan_panel"
     android:orientation="horizontal">
 
-    <!-- Panel Kiri (58%): Segmented Tunai/Kasbon + Cari + Kategori + Katalog -->
+    <!-- Panel Kiri (60%): Pencarian + Kategori/Pengalih + Katalog Daftar/Grid/Pemindai -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="58"
+        android:layout_weight="60"
         android:orientation="vertical">
 
         <LinearLayout
+            android:id="@+id/panelKasirSearchRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_kasa_search_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_search"
+                    app:tint="@color/dokan_muted" />
+
+                <EditText
+                    android:id="@+id/etKasirSearch"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:hint="@string/kasir_search_hint"
+                    android:imeOptions="actionSearch"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:textColor="@color/dokan_text"
+                    android:textColorHint="@color/dokan_muted"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnKasirBarcodeQuick"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_header_icon_box"
+                android:contentDescription="Pindai barcode dengan kamera"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="12dp"
+                android:src="@drawable/ic_barcode"
+                app:tint="@color/dokan_text" />
+        </LinearLayout>
+
+        <!-- Bar Input Mode Pemindai (Border Jingga KASA) -->
+        <LinearLayout
+            android:id="@+id/panelKasirScannerBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/spacing_md"
-            android:paddingTop="12dp"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="20dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/panelKasirModeToggle"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_dokan_segmented"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_kasa_scanner_input"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="4dp">
+                android:paddingHorizontal="8dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnKasirModeTunai"
-                    style="@style/Widget.Dokan.Button.Segmented"
-                    android:layout_width="0dp"
+                <ImageButton
+                    android:id="@+id/btnKasirScannerCamera"
+                    android:layout_width="44dp"
                     android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:text="Penjualan Tunai" />
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Buka kamera pemindai barcode"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_barcode"
+                    app:tint="@color/dokan_text" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnKasirModeKasbon"
-                    style="@style/Widget.Dokan.Button.Segmented"
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="24dp"
+                    android:layout_marginHorizontal="8dp"
+                    android:background="@color/dokan_border" />
+
+                <EditText
+                    android:id="@+id/etKasirScannerInput"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:text="Catat Kasbon" />
+                    android:background="@android:color/transparent"
+                    android:hint="@string/kasir_scanner_hint"
+                    android:imeOptions="actionSearch"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
+                    android:singleLine="true"
+                    android:textColor="@color/dokan_text"
+                    android:textColorHint="@color/dokan_muted"
+                    android:textSize="15sp" />
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/tvScannerModeFeedback"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_badge_primary_soft"
+                android:fontFamily="@font/open_sans_semibold"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:textColor="@color/dokan_primary_on_soft"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvScannerSuggestions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_dokan_card"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Kategori Horizontal + Pengalih Daftar / Grid / Pemindai -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingEnd="14dp">
+
+            <HorizontalScrollView
+                android:id="@+id/scrollKasirCategories"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/containerKasirCategoryTabs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Dokan.TextInputLayout"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="@string/kasir_search_hint"
-                    app:startIconDrawable="@drawable/ic_search"
-                    app:startIconTint="@color/dokan_muted_on_soft">
+                <ImageButton
+                    android:id="@+id/btnViewModeList"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="Tampilan Daftar"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_view_list"
+                    app:tint="@color/dokan_muted" />
 
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etKasirSearch"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionSearch"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:textColor="@color/dokan_text" />
-                </com.google.android.material.textfield.TextInputLayout>
+                <ImageButton
+                    android:id="@+id/btnViewModeGrid"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="Tampilan Grid Foto"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_view_grid"
+                    app:tint="@color/dokan_muted" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnKasirBarcodeQuick"
-                    style="@style/Widget.Dokan.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:contentDescription="Buka Scan Barcode"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:paddingHorizontal="14dp"
-                    android:text="Scan"
-                    app:cornerRadius="@dimen/radius_button"
-                    app:icon="@drawable/ic_barcode"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/dokan_primary" />
+                <ImageButton
+                    android:id="@+id/btnViewModeScanner"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="Mode Pemindai Transaksi"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_barcode"
+                    app:tint="@color/dokan_muted" />
             </LinearLayout>
         </LinearLayout>
 
-        <HorizontalScrollView
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:paddingHorizontal="@dimen/spacing_md"
-            android:paddingTop="4dp"
-            android:paddingBottom="6dp"
-            android:scrollbars="none">
+            android:layout_height="1dp"
+            android:background="@color/dokan_border" />
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chipGroupKasirCategories"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true" />
-        </HorizontalScrollView>
-
+        <!-- Strip Sering Dibeli + Pintasan Tunai/Kasbon -->
         <LinearLayout
             android:id="@+id/panelKasirQuickRail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@color/dokan_surface"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/spacing_md"
-            android:paddingTop="2dp"
-            android:paddingBottom="6dp"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:visibility="gone">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/open_sans_semibold"
-                android:text="Sering dibeli"
-                android:textColor="@color/dokan_text"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:text="Sering dibeli"
+                    android:textColor="@color/dokan_muted"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKasirModeTunai"
+                    style="@style/Widget.Dokan.Button.Segmented"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Tunai"
+                    android:textSize="11sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKasirModeKasbon"
+                    style="@style/Widget.Dokan.Button.Segmented"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="4dp"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Kasbon"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -156,8 +293,163 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingHorizontal="@dimen/spacing_md"
-                android:paddingVertical="6dp" />
+                android:paddingHorizontal="20dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="24dp" />
+
+            <!-- Mode Pemindai Tablet: Tabel Transaksi -->
+            <LinearLayout
+                android:id="@+id/panelKasirScannerTable"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/dokan_surface"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="10dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="2.2"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:text="Barang"
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.1"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:gravity="end"
+                        android:text="Harga"
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="56dp"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:gravity="center"
+                        android:text="Jumlah"
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.2"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:gravity="end"
+                        android:text="Subtotal"
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dokan_border" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvScannerCartTable"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="16dp" />
+
+                    <LinearLayout
+                        android:id="@+id/panelScannerEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="28dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:lineSpacingExtra="3dp"
+                            android:text="Belum ada barang dipindai. Pindai barcode atau cari barang di atas."
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="14sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnScannerEmptyOpenCamera"
+                            style="@style/Widget.Dokan.Button.Tonal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="Buka kamera barcode"
+                            app:icon="@drawable/ic_barcode"
+                            app:iconGravity="textStart"
+                            app:iconTint="@color/dokan_primary_on_soft" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dokan_border" />
+
+                <LinearLayout
+                    android:id="@+id/panelScannerActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/dokan_panel"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="8dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnScannerEditQty"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:text="Ubah jumlah"
+                        android:textAllCaps="false"
+                        android:textColor="@color/dokan_text"
+                        android:textSize="13sp"
+                        app:icon="@drawable/ic_edit"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconSize="18dp"
+                        app:iconTint="@color/dokan_text" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnScannerRemoveItem"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:layout_marginStart="12dp"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:text="Hapus barang"
+                        android:textAllCaps="false"
+                        android:textColor="@color/dokan_danger"
+                        android:textSize="13sp"
+                        app:icon="@drawable/ic_trash"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconSize="18dp"
+                        app:iconTint="@color/dokan_danger" />
+                </LinearLayout>
+            </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/progressKasirLoading"
@@ -203,13 +495,13 @@
         android:layout_height="match_parent"
         android:background="@color/dokan_border" />
 
-    <!-- Panel Kanan (42%): Keranjang & Checkout Live -->
+    <!-- Panel Kanan (40%): Keranjang & Checkout Live KASA -->
     <FrameLayout
         android:id="@+id/tabletCartPane"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="42"
-        android:background="@color/dokan_surface">
+        android:layout_weight="40"
+        android:background="@color/dokan_panel">
 
         <include layout="@layout/view_cart_panel" />
     </FrameLayout>

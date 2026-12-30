@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -21,14 +22,15 @@ import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.common.KasaUiHelper;
+import com.nata.pos.demo.ui.common.StoreMediaHelper;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Adapter daftar Stok & Harga Dokan:
- * - Thumbnail inisial pastel 42dp
+ * Adapter daftar Stok & Harga KASA:
+ * - Thumbnail foto produk opsional dengan fallback inisial hangat 44dp
  * - Menampilkan Harga Jual & Harga Modal (Harga Modal disembunyikan otomatis untuk Role Kasir)
  * - Badge status stok, gauge, tombol + Stok cepat, dan laci 4 aksi (Stok Masuk, Retur, Edit, Arsip)
  */
@@ -86,6 +88,16 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
             holder.tvThumb.setBackground(thumbBg);
             holder.tvThumb.setTextColor(pastel[1]);
             holder.tvThumb.setText(MainActivity.extractInitials(item.product.name));
+        }
+
+        if (holder.ivPhoto != null) {
+            int thumbPx = Math.max(88, Math.round(44f * d * 2f));
+            StoreMediaHelper.bindProductPhotoAsync(holder.ivPhoto, item.product.photoPath, thumbPx, loaded -> {
+                holder.ivPhoto.setVisibility(loaded ? View.VISIBLE : View.GONE);
+                if (holder.tvThumb != null) {
+                    holder.tvThumb.setVisibility(loaded ? View.GONE : View.VISIBLE);
+                }
+            });
         }
 
         holder.tvName.setText(item.product.name);
@@ -151,7 +163,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
             holder.btnReturn.setVisibility(View.GONE);
             holder.btnArchiveToggle.setText("Pulihkan");
             holder.btnArchiveToggle.setBackgroundTintList(ColorStateList.valueOf(ctx.getColor(R.color.dokan_primary_soft)));
-            holder.btnArchiveToggle.setTextColor(ctx.getColor(R.color.dokan_primary));
+            holder.btnArchiveToggle.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
         } else {
             holder.btnQuickAction.setText("+ Stok");
             holder.btnQuickAction.setOnClickListener(v -> listener.onStockIn(item));
@@ -215,6 +227,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
         final MaterialCardView cardRoot;
         final View panelSummary;
         final View panelDrawer;
+        @Nullable final ImageView ivPhoto;
         @Nullable final TextView tvThumb;
         final TextView tvName;
         final TextView tvBadge;
@@ -236,6 +249,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
             cardRoot = itemView.findViewById(R.id.cardInvRoot);
             panelSummary = itemView.findViewById(R.id.panelInvSummary);
             panelDrawer = itemView.findViewById(R.id.panelInvDrawer);
+            ivPhoto = itemView.findViewById(R.id.ivInvPhoto);
             tvThumb = itemView.findViewById(R.id.tvInvThumb);
             tvName = itemView.findViewById(R.id.tvInvName);
             tvBadge = itemView.findViewById(R.id.tvInvStatusBadge);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 4 (#16-#18): Riwayat & Buku Kasbon Tablet/Lebar (>= 600dp) Split-Pane Master-Detail 50/50 -->
+<!-- Riwayat & Buku Kasbon Tablet/Lebar (>= 600dp) Split-Pane Master-Detail 50/50 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -46,7 +46,7 @@
                     android:paddingHorizontal="9dp"
                     android:paddingVertical="3dp"
                     android:text="Pemilik"
-                    android:textColor="@color/dokan_primary"
+                    android:textColor="@color/dokan_primary_on_soft"
                     android:textSize="11sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -120,7 +120,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Nota / Void"
+                        android:text="Nota / Batal"
                         android:textColor="@color/dokan_muted"
                         android:textSize="11sp" />
 
@@ -231,7 +231,7 @@
                         style="@style/Widget.Dokan.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Void" />
+                        android:text="Dibatalkan" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipHistRetur"

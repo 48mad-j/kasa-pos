@@ -41,25 +41,25 @@ public final class ReportPdfExporter {
         PdfDocument doc = new PdfDocument();
         try {
             Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            titlePaint.setColor(0xFF162620);
+            titlePaint.setColor(0xFF242321);
             titlePaint.setTextSize(16f);
             titlePaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
 
             Paint sectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            sectionPaint.setColor(0xFF124E36);
+            sectionPaint.setColor(0xFFC83200);
             sectionPaint.setTextSize(12f);
             sectionPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
 
             Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bodyPaint.setColor(0xFF1C1917);
+            bodyPaint.setColor(0xFF242321);
             bodyPaint.setTextSize(10.5f);
 
             Paint mutedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mutedPaint.setColor(0xFF6B655D);
+            mutedPaint.setColor(0xFF69645E);
             mutedPaint.setTextSize(9.5f);
 
             Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            linePaint.setColor(0xFFE5DDD0);
+            linePaint.setColor(0xFFE4DFDA);
             linePaint.setStrokeWidth(1f);
 
             int pageNum = 1;

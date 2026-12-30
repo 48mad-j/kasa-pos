@@ -804,7 +804,8 @@ public class StressAndRegressionTest {
         String validBackup = backupService.exportBackupJson(store.storeId, master.userId, master.role);
 
         // 1. Float/overflow schema_version wajib ditolak dengan BackupException
-        String floatSchema = validBackup.replace("\"schema_version\": 3", "\"schema_version\": 3.9");
+        String currentSchemaToken = "\"schema_version\": " + PosDatabase.SCHEMA_VERSION;
+        String floatSchema = validBackup.replace(currentSchemaToken, "\"schema_version\": 3.9");
         try {
             backupService.validateBackupJson(floatSchema);
             fail("schema_version desimal 3.9 wajib ditolak!");
@@ -812,7 +813,7 @@ public class StressAndRegressionTest {
             assertTrue(expected.getMessage().contains("schema_version"));
         }
 
-        String overflowSchema = validBackup.replace("\"schema_version\": 3", "\"schema_version\": 4294967299");
+        String overflowSchema = validBackup.replace(currentSchemaToken, "\"schema_version\": 4294967299");
         try {
             backupService.validateBackupJson(overflowSchema);
             fail("schema_version overflow integer wajib ditolak!");

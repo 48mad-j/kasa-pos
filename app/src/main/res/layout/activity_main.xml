@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Host Utama Ponsel & Tablet (< 840dp): Dokan Warm Flat Retail UI -->
+<!-- Host Utama Ponsel (< 840dp): KASA POS Tabetei Warm Flat UI -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
@@ -12,7 +12,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Header Bersih Dokan: Nama Toko, Status Shift, Ikon Scan & Kunci -->
+        <!-- Header KASA: Wordmark miring tebal + Nama Toko aktif + Aksi Kunci -->
         <LinearLayout
             android:id="@+id/topAppBar"
             android:layout_width="match_parent"
@@ -20,27 +20,38 @@
             android:background="@color/dokan_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingHorizontal="16dp"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/tvTopStoreAvatar"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_dokan_thumb_rounded"
+                android:id="@+id/tvTopBrandWordmark"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:fontFamily="@font/open_sans_bold"
-                android:gravity="center"
+                android:letterSpacing="-0.03"
+                android:text="@string/brand_wordmark"
+                android:textColor="@color/kasa_accent"
+                android:textSize="21sp"
+                android:textStyle="bold|italic" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="20dp"
+                android:layout_marginHorizontal="10dp"
+                android:background="@color/dokan_border" />
+
+            <TextView
+                android:id="@+id/tvTopStoreAvatar"
+                android:layout_width="1dp"
+                android:layout_height="1dp"
                 android:importantForAccessibility="no"
-                android:text="KS"
-                android:textColor="@color/dokan_pastel_peach_fg"
-                android:textSize="14sp" />
+                android:visibility="gone" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
@@ -56,60 +67,39 @@
                     android:textColor="@color/dokan_text"
                     android:textSize="15sp" />
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tvTopUserRole"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tvTopUserRole"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/dokan_muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvTopOfflinePill"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:fontFamily="@font/open_sans_semibold"
-                        android:paddingHorizontal="7dp"
-                        android:paddingVertical="2dp"
-                        android:text="Offline"
-                        android:textColor="@color/dokan_muted"
-                        android:textSize="11sp" />
-                </LinearLayout>
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/dokan_muted"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <ImageButton
                 android:id="@+id/btnTopScanBarcode"
                 android:layout_width="@dimen/touch_target_min"
                 android:layout_height="@dimen/touch_target_min"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_header_icon_box"
                 android:contentDescription="Scan barcode produk"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="12dp"
                 android:src="@drawable/ic_barcode"
                 android:visibility="gone"
-                app:tint="@color/dokan_primary" />
+                app:tint="@color/dokan_text" />
 
             <ImageButton
                 android:id="@+id/btnTopResetCart"
                 android:layout_width="@dimen/touch_target_min"
                 android:layout_height="@dimen/touch_target_min"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_header_icon_box"
                 android:contentDescription="Kosongkan keranjang"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="12dp"
-                android:src="@drawable/ic_refresh"
+                android:src="@drawable/ic_trash"
                 android:visibility="gone"
                 app:tint="@color/dokan_danger" />
 
@@ -147,7 +137,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Bottom Navigation Bar Datar Dokan dengan garis tepi atas 1dp -->
+        <!-- Bottom Navigation Bar KASA -->
         <FrameLayout
             android:id="@+id/bottomNavContainer"
             android:layout_width="match_parent"
@@ -161,13 +151,51 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@android:color/transparent"
+                android:minHeight="64dp"
                 app:elevation="0dp"
                 app:itemActiveIndicatorStyle="@style/Widget.Dokan.BottomNavIndicator"
-                app:itemIconTint="@color/selector_bottom_nav"
+                app:itemIconTint="@color/selector_bottom_nav_icon"
+                app:itemPaddingBottom="8dp"
+                app:itemPaddingTop="8dp"
                 app:itemTextColor="@color/selector_bottom_nav"
                 app:labelVisibilityMode="labeled"
                 app:menu="@menu/menu_bottom_nav" />
         </FrameLayout>
+    </LinearLayout>
+
+    <!-- Splash Loading Awal KASA (tampil singkat saat memuat DB lokal) -->
+    <LinearLayout
+        android:id="@+id/splashLoadingRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/dokan_surface"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/open_sans_bold"
+            android:letterSpacing="-0.03"
+            android:text="@string/brand_wordmark"
+            android:textColor="@color/kasa_accent"
+            android:textSize="36sp"
+            android:textStyle="bold|italic" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Memuat data toko lokal…"
+            android:textColor="@color/dokan_muted"
+            android:textSize="14sp" />
+
+        <ProgressBar
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginTop="16dp"
+            android:indeterminateTint="@color/dokan_primary" />
     </LinearLayout>
 
     <!-- Overlay Panduan Aplikasi / Tur 10 Langkah -->
@@ -217,7 +245,7 @@
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="4dp"
                             android:text="Langkah 1 dari 10"
-                            android:textColor="@color/dokan_primary"
+                            android:textColor="@color/dokan_primary_on_soft"
                             android:textSize="12sp" />
 
                         <TextView

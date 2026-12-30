@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Panel Detail Nota Dokan dengan Konfirmasi VOID Inline Khusus Master -->
+<!-- Panel Detail Nota KASA dengan Konfirmasi VOID Inline -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -136,7 +136,7 @@
             android:layout_height="@dimen/touch_target_min"
             android:layout_marginTop="10dp"
             android:minHeight="@dimen/touch_target_min"
-            android:text="Batalkan transaksi (Void)"
+            android:text="Batalkan Transaksi"
             android:visibility="gone" />
 
         <!-- Panel Konfirmasi VOID Inline -->
@@ -154,7 +154,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/open_sans_bold"
-                android:text="Konfirmasi Void (tanpa hard-delete)"
+                android:text="Batalkan Transaksi"
                 android:textColor="@color/dokan_danger_on_bg"
                 android:textSize="13sp" />
 
@@ -162,7 +162,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:text="Stok barang akan dikembalikan otomatis (VOID_RESTORE) dan nota tetap tercatat dengan status Void."
+                android:text="Stok barang akan dikembalikan otomatis dan nota tetap tercatat dengan status Dibatalkan."
                 android:textColor="@color/dokan_text"
                 android:textSize="12sp" />
 
@@ -220,7 +220,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="@dimen/touch_target_min"
-                    android:text="Konfirmasi Void" />
+                    android:text="Ya, Batalkan" />
             </LinearLayout>
         </LinearLayout>
 

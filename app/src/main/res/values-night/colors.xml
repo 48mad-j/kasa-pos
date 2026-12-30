@@ -1,43 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dokan_surface">#0B1220</color>
-    <color name="dokan_panel">#111C2F</color>
-    <color name="dokan_panel_soft">#1D2C42</color>
-    <color name="dokan_border">#33455F</color>
-    <color name="dokan_primary">#9CC2FF</color>
-    <color name="dokan_primary_pressed">#72ACFF</color>
-    <color name="dokan_primary_soft">#19365F</color>
-    <color name="dokan_on_primary">#071A33</color>
-    <color name="dokan_text">#F1F5F9</color>
-    <color name="dokan_muted">#B2C1D6</color>
-    <color name="dokan_muted_on_soft">#D1DCEB</color>
+    <!-- KASA POS Warm Charcoal Dark Palette for Phone Night Mode (WCAG AA verified) -->
+    <color name="kasa_accent">#FF7A3D</color>
+    <color name="dokan_surface">#141210</color>
+    <color name="dokan_panel">#1E1B18</color>
+    <color name="dokan_panel_soft">#292521</color>
+    <color name="dokan_border">#3D3731</color>
+    <color name="dokan_primary">#FF8A54</color>
+    <color name="dokan_primary_pressed">#E8723C</color>
+    <color name="dokan_primary_soft">#3B2114</color>
+    <color name="dokan_primary_soft_border">#6E3C24</color>
+    <color name="dokan_primary_on_soft">#FFB594</color>
+    <color name="dokan_on_primary">#141210</color>
+    <color name="dokan_text">#F6F3EE</color>
+    <color name="dokan_muted">#BDB5AC</color>
+    <color name="dokan_muted_on_soft">#D4CEC6</color>
     <color name="dokan_danger">#FCA5A5</color>
     <color name="dokan_danger_on_bg">#FCA5A5</color>
-    <color name="dokan_danger_bg">#3D1C1C</color>
+    <color name="dokan_danger_bg">#3B1B1B</color>
     <color name="dokan_success">#86EFAC</color>
-    <color name="dokan_success_bg">#173324</color>
+    <color name="dokan_success_bg">#173022</color>
     <color name="dokan_warning">#FCD34D</color>
-    <color name="dokan_warning_bg">#3B2912</color>
-    <color name="dokan_pastel_amber_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_amber_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_warning_bg">#382812</color>
+
+    <color name="dokan_pastel_amber_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_amber_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_mint_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_mint_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_pastel_peach_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_peach_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_peach_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_peach_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_teal_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_teal_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_pastel_sky_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_sky_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_sky_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_sky_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_lavender_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_lavender_fg">@color/dokan_muted_on_soft</color>
     <color name="dokan_pastel_olive_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_olive_fg">@color/dokan_muted_on_soft</color>
     <color name="dokan_pastel_slate_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_slate_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_scrim">#990B1220</color>
-    <color name="dokan_scanner_bg">#0B1220</color>
-    <color name="dokan_scanner_surface">#111C2F</color>
-    <color name="dokan_scanner_border">#33455F</color>
-    <color name="dokan_scanner_text">#F1F5F9</color>
-    <color name="dokan_scanner_accent">#9CC2FF</color>
+
+    <color name="dokan_scrim">#B3141210</color>
+    <color name="dokan_scanner_bg">#141210</color>
+    <color name="dokan_scanner_surface">#1E1B18</color>
+    <color name="dokan_scanner_border">#4A433D</color>
+    <color name="dokan_scanner_text">#F6F3EE</color>
+    <color name="dokan_scanner_accent">#FF8A54</color>
 </resources>

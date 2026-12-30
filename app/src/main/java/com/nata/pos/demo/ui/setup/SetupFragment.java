@@ -233,7 +233,7 @@ public class SetupFragment extends Fragment {
         } else if (done) {
             pill.setColor(requireContext().getColor(R.color.dokan_primary_soft));
             tv.setBackground(pill);
-            tv.setTextColor(requireContext().getColor(R.color.dokan_primary));
+            tv.setTextColor(requireContext().getColor(R.color.dokan_primary_on_soft));
         } else {
             pill.setColor(android.graphics.Color.TRANSPARENT);
             tv.setBackground(pill);

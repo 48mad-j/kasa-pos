@@ -69,6 +69,10 @@ public class ProductEntity {
     @ColumnInfo(name = "expired_date")
     public String expiredDate;
 
+    @Nullable
+    @ColumnInfo(name = "photo_path")
+    public String photoPath;
+
     @ColumnInfo(name = "is_archived")
     public boolean isArchived = false;
 

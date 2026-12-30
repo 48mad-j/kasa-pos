@@ -1,201 +1,180 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Baris Produk Bersih Dokan: Thumbnail Inisial Pastel 42dp + Stok + Harga + Stepper Inline -->
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Widget.Dokan.Card"
+<!-- Baris Katalog Daftar KASA (Acuan 01, 05, 07): datar, bersih, pemisah 1dp, multi-satuan inline -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="@dimen/card_gap">
+    android:background="@color/dokan_panel"
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/rowProductMain"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingVertical="12dp">
+
+        <ImageView
+            android:id="@+id/ivProdPhoto"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_kasa_photo_placeholder"
+            android:contentDescription="Foto produk"
+            android:padding="2dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
 
         <LinearLayout
-            android:id="@+id/rowProductMain"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvProdName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:maxLines="2"
+                android:textColor="@color/dokan_text"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tvProdStockBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/dokan_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Harga & Aksi Kanan (khusus produk 1 satuan / habis) -->
+        <TextView
+            android:id="@+id/tvProdPrice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:fontFamily="@font/open_sans_bold"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/dokan_text"
+            android:textSize="15sp" />
+
+        <FrameLayout
+            android:id="@+id/panelSingleAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/btnAddProduct"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_kasa_stepper_pill"
+                android:clickable="true"
+                android:contentDescription="Tambah produk ke keranjang"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:text="+"
+                android:textColor="@color/kasa_accent"
+                android:textSize="22sp" />
+
+            <LinearLayout
+                android:id="@+id/panelInlineStepper"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_kasa_stepper_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/btnTileMinus"
+                    android:layout_width="38dp"
+                    android:layout_height="44dp"
+                    android:clickable="true"
+                    android:contentDescription="Kurangi jumlah item"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:text="−"
+                    android:textColor="@color/kasa_accent"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/tvTileQty"
+                    android:layout_width="28dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textColor="@color/dokan_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/btnTilePlus"
+                    android:layout_width="38dp"
+                    android:layout_height="44dp"
+                    android:clickable="true"
+                    android:contentDescription="Tambah jumlah item"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:text="+"
+                    android:textColor="@color/kasa_accent"
+                    android:textSize="20sp" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Blok Multi-Satuan Inline (muncul saat produk punya >= 2 satuan, acuan 05 & 07) -->
+    <LinearLayout
+        android:id="@+id/panelMultiUnits"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/containerInlineUnits"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/btnMoreUnits"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="4dp"
             android:clickable="true"
             android:focusable="true"
             android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="@font/open_sans_semibold"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="10dp">
-
-            <!-- Pertahankan ID legacy tanpa dekorasi garis samping -->
-            <View
-                android:id="@+id/viewCategoryStrip"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:visibility="gone" />
-
-            <!-- Thumbnail Inisial Pastel Kotak Bulat 42dp Dokan -->
-            <TextView
-                android:id="@+id/tvProdThumb"
-                android:layout_width="@dimen/product_thumb_size"
-                android:layout_height="@dimen/product_thumb_size"
-                android:background="@drawable/bg_dokan_thumb_rounded"
-                android:fontFamily="@font/open_sans_bold"
-                android:gravity="center"
-                android:importantForAccessibility="no"
-                android:text="PR"
-                android:textColor="@color/dokan_pastel_peach_fg"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvProdName"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="@font/open_sans_semibold"
-                    android:maxLines="2"
-                    android:textColor="@color/dokan_text"
-                    android:textSize="14sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tvProdPrice"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="@font/open_sans_bold"
-                        android:fontFeatureSettings="tnum"
-                        android:maxLines="1"
-                        android:textColor="@color/dokan_primary"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/tvProdStockBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:background="@drawable/bg_dokan_input"
-                        android:ellipsize="end"
-                        android:fontFamily="@font/open_sans_semibold"
-                        android:fontFeatureSettings="tnum"
-                        android:maxLines="1"
-                        android:paddingHorizontal="7dp"
-                        android:paddingVertical="2dp"
-                        android:textColor="@color/dokan_muted_on_soft"
-                        android:textSize="11sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Area Aksi Kanan: + Tambah / Stepper Inline / Status Multi-Satuan -->
-            <FrameLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAddProduct"
-                    style="@style/Widget.Dokan.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/stepper_btn_size"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="@dimen/stepper_btn_size"
-                    android:paddingHorizontal="12dp"
-                    android:text="+ Tambah"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvProdUnitBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_badge_primary_soft"
-                    android:fontFamily="@font/open_sans_semibold"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="4dp"
-                    android:text="Multi-satuan"
-                    android:textColor="@color/dokan_primary"
-                    android:textSize="11sp"
-                    android:visibility="gone" />
-
-                <LinearLayout
-                    android:id="@+id/panelInlineStepper"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_dokan_segmented"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="2dp"
-                    android:visibility="gone">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnTileMinus"
-                        style="@style/Widget.Dokan.Button.Outlined"
-                        android:layout_width="@dimen/stepper_btn_size"
-                        android:layout_height="@dimen/stepper_btn_size"
-                        android:contentDescription="Kurangi jumlah item"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="@dimen/stepper_btn_size"
-                        android:minHeight="@dimen/stepper_btn_size"
-                        android:padding="0dp"
-                        android:text="−"
-                        android:textSize="18sp" />
-
-                    <TextView
-                        android:id="@+id/tvTileQty"
-                        android:layout_width="28dp"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/open_sans_bold"
-                        android:fontFeatureSettings="tnum"
-                        android:gravity="center"
-                        android:text="1"
-                        android:textColor="@color/dokan_text"
-                        android:textSize="14sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnTilePlus"
-                        style="@style/Widget.Dokan.Button.Primary"
-                        android:layout_width="@dimen/stepper_btn_size"
-                        android:layout_height="@dimen/stepper_btn_size"
-                        android:contentDescription="Tambah jumlah item"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="@dimen/stepper_btn_size"
-                        android:minHeight="@dimen/stepper_btn_size"
-                        android:padding="0dp"
-                        android:text="+"
-                        android:textSize="18sp" />
-                </LinearLayout>
-            </FrameLayout>
-        </LinearLayout>
-
-        <!-- Strip Multi-Satuan Inline (muncul otomatis untuk produk > 1 satuan) -->
-        <HorizontalScrollView
-            android:id="@+id/scrollInlineUnits"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:paddingHorizontal="12dp"
-            android:paddingBottom="10dp"
-            android:scrollbars="none"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/containerInlineUnits"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+            android:paddingHorizontal="4dp"
+            android:text="Satuan lain"
+            android:textColor="@color/dokan_primary"
+            android:textSize="12sp"
+            android:visibility="gone" />
     </LinearLayout>
 
-</com.google.android.material.card.MaterialCardView>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/dokan_border" />
+
+</LinearLayout>

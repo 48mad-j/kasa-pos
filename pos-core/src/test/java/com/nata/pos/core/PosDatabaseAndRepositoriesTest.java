@@ -8,8 +8,14 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
 
 import androidx.test.core.app.ApplicationProvider;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.PosDatabase;
@@ -40,6 +46,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -788,6 +797,204 @@ public class PosDatabaseAndRepositoriesTest {
         authRepo.setBiometricEnabled(true);
         assertTrue(authRepo.isAppLockEnabled());
         assertTrue(authRepo.isBiometricEnabled());
+    }
+
+    @Test
+    public void migrationV3ToV4_preservesExistingDataAddsNullablePhotoPathAndKeepsFts4Working() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        String dbName = "kasa_migration_v3_v4_test.db";
+        context.deleteDatabase(dbName);
+        File dbFile = context.getDatabasePath(dbName);
+        if (dbFile.getParentFile() != null && !dbFile.getParentFile().exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            dbFile.getParentFile().mkdirs();
+        }
+
+        // Bangun DB SQLite versi 3 persis mengikuti schema export 3.json
+        File schema3 = new File("schemas/com.nata.pos.core.data.local.PosDatabase/3.json");
+        assertTrue("File schema 3.json wajib tersedia di pos-core/schemas", schema3.isFile());
+        String rawSchema = new String(Files.readAllBytes(schema3.toPath()), StandardCharsets.UTF_8);
+        JsonObject dbObj = JsonParser.parseString(rawSchema).getAsJsonObject().getAsJsonObject("database");
+
+        try (SQLiteDatabase legacyDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null)) {
+            JsonArray entities = dbObj.getAsJsonArray("entities");
+            for (JsonElement el : entities) {
+                JsonObject entity = el.getAsJsonObject();
+                String tableName = entity.get("tableName").getAsString();
+                String createSql = entity.get("createSql").getAsString().replace("${TABLE_NAME}", tableName);
+                legacyDb.execSQL(createSql);
+                if (entity.has("indices")) {
+                    for (JsonElement idxEl : entity.getAsJsonArray("indices")) {
+                        String idxSql = idxEl.getAsJsonObject().get("createSql").getAsString()
+                                .replace("${TABLE_NAME}", tableName);
+                        legacyDb.execSQL(idxSql);
+                    }
+                }
+            }
+            for (JsonElement setupEl : dbObj.getAsJsonArray("setupQueries")) {
+                legacyDb.execSQL(setupEl.getAsString());
+            }
+
+            // Isi data riil v3 (tanpa kolom photo_path)
+            legacyDb.execSQL(
+                    "INSERT INTO stores VALUES('s1','Warung Maju','Jl. Melati','0812',NULL,NULL,'FREE',NULL,'WARUNG MAJU','Terima kasih',58,5,'D1','2026-01-01T00:00:00Z')");
+            legacyDb.execSQL(
+                    "INSERT INTO users VALUES('u1','s1','Pemilik','MASTER','hash','salt',1,0,NULL,NULL,NULL,'2026-01-01T00:00:00Z')");
+            legacyDb.execSQL(
+                    "INSERT INTO products VALUES('p1','s1','8991002101012','Minyak Goreng 1L','Sembako','Botol',15500,18000,24,6,NULL,0,NULL,'SYNCED','2026-01-01T00:00:00Z')");
+            legacyDb.execSQL(
+                    "INSERT INTO product_units(unit_id,product_id,unit_name,conversion_qty,unit_price,is_base,updated_at) "
+                            + "VALUES('pu1','p1','Botol',1,18000,1,'2026-01-01T00:00:00Z')");
+            legacyDb.setVersion(3);
+        }
+
+        // Buka via Room v4 dengan PosDatabase.MIGRATION_3_4
+        PosDatabase migrated = PosDatabase.openForTest(context, dbName);
+        try {
+            ProductEntity loaded = migrated.productDao().getProductById("p1");
+            assertNotNull("Produk lama v3 wajib selamat setelah migrasi v4", loaded);
+            assertEquals("Minyak Goreng 1L", loaded.name);
+            assertEquals(24, loaded.stockQty);
+            assertNull("Produk lama v3 wajib memiliki photo_path = null", loaded.photoPath);
+
+            // FTS4 wajib langsung berfungsi pada data lama hasil migrasi
+            List<ProductWithUnits> hits = migrated.productDao().searchProductsWithUnitsFts("s1", "minyak", 10);
+            assertEquals(1, hits.size());
+            assertEquals("p1", hits.get(0).product.productId);
+
+            // Tambah & hapus foto pada produk hasil migrasi
+            InventoryRepository migratedInv = new InventoryRepository(migrated, fakeTime);
+            migratedInv.saveProduct(new InventoryRepository.SaveProductInput(
+                    "s1", "u1", PosConstants.UserRole.MASTER, "p1",
+                    loaded.name, loaded.barcode, loaded.category, loaded.baseUnit,
+                    loaded.costPrice, loaded.sellPrice, loaded.stockQty, loaded.minStock,
+                    loaded.expiredDate, null, "/data/local/product_media/minyak.jpg"));
+            assertEquals("/data/local/product_media/minyak.jpg",
+                    migrated.productDao().getProductById("p1").photoPath);
+        } finally {
+            migrated.close();
+            context.deleteDatabase(dbName);
+        }
+    }
+
+    @Test
+    public void productPhoto_saveUpdatePreserveAndBackupRestoreV3AndV4Compatibility() {
+        // Simpan produk dengan foto opsional
+        ProductWithUnits withPhoto = inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
+                store.storeId, master.userId, master.role, null,
+                "Es Kopi Susu", null, "Minuman", "Gelas",
+                9_000L, 18_000L, 30, 5, null, null, "/files/product_media/kopi.jpg"));
+        assertEquals("/files/product_media/kopi.jpg",
+                db.productDao().getProductById(withPhoto.product.productId).photoPath);
+
+        // Edit produk via konstruktor legacy 14-arg wajib mempertahankan foto yang sudah ada
+        inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
+                store.storeId, master.userId, master.role, withPhoto.product.productId,
+                "Es Kopi Susu Gula Aren", null, "Minuman", "Gelas",
+                9_500L, 19_000L, 30, 5, null, null));
+        assertEquals("/files/product_media/kopi.jpg",
+                db.productDao().getProductById(withPhoto.product.productId).photoPath);
+
+        // Ekspor backup v4 wajib mempertahankan photoPath saat restore
+        String backupV4 = backupService.exportBackupJson(store.storeId, master.userId, master.role);
+        assertTrue(backupV4.contains("/files/product_media/kopi.jpg"));
+
+        // Hapus foto secara eksplisit (15-arg dengan null)
+        inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
+                store.storeId, master.userId, master.role, withPhoto.product.productId,
+                "Es Kopi Susu Gula Aren", null, "Minuman", "Gelas",
+                9_500L, 19_000L, 30, 5, null, null, null));
+        assertNull(db.productDao().getProductById(withPhoto.product.productId).photoPath);
+
+        // Restore backup v4 mengembalikan photoPath semula
+        backupService.restoreBackupJson(backupV4, master.userId, master.role, "1234");
+        assertEquals("/files/product_media/kopi.jpg",
+                db.productDao().getProductById(withPhoto.product.productId).photoPath);
+
+        // Restore backup lama v3 (tanpa field photoPath) wajib berhasil dengan photoPath = null
+        String legacyV3Json = "{"
+                + "\"schema_version\": 3,"
+                + "\"exported_at\": \"2026-02-01T00:00:00Z\","
+                + "\"tables\": {"
+                + "  \"stores\": [{\"storeId\": \"" + store.storeId + "\", \"storeName\": \"Toko v3\"}],"
+                + "  \"users\": [{\"userId\": \"" + master.userId + "\", \"storeId\": \"" + store.storeId
+                + "\", \"fullName\": \"Owner v3\", \"role\": \"MASTER\", \"pinHash\": \"" + master.pinHash
+                + "\", \"pinSalt\": \"" + master.pinSalt + "\", \"isActive\": true}],"
+                + "  \"products\": [{\"productId\": \"p-v3\", \"storeId\": \""
+                + store.storeId + "\", \"name\": \"Gula Pasir 1 kg\", \"category\": \"Sembako\", \"baseUnit\": \"Kg\", \"costPrice\": 15000, \"sellPrice\": 17500, \"stockQty\": 12}]"
+                + "}}";
+        backupService.restoreBackupJson(legacyV3Json, master.userId, master.role, "1234");
+        ProductEntity restoredV3 = db.productDao().getProductById("p-v3");
+        assertNotNull(restoredV3);
+        assertNull(restoredV3.photoPath);
+    }
+
+    @Test
+    public void kasaRebrandScenarios_multiUnitRetailAndWholesaleTotalsAndStockLimits() {
+        ProductWithUnits indomie = saveSampleIndomie(80);
+        ProductWithUnits minyak = inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
+                store.storeId, master.userId, master.role, null,
+                "Minyak Goreng 1L", "8991002101012", "Sembako", "Botol",
+                15_500L, 18_000L, 24, 6, null,
+                Collections.singletonList(new InventoryRepository.ProductUnitDraft(null, "Dus", 12, 205_000L))));
+        ProductUnitEntity indomiePcs = findUnit(indomie, "Pcs");
+        ProductUnitEntity indomieDus = findUnit(indomie, "Dus");
+        ProductUnitEntity minyakBotol = findUnit(minyak, "Botol");
+
+        // Skenario Mockup 05 & 07: 1 dus Indomie (Rp130.000) + 1 botol Minyak (Rp18.000) = Rp148.000
+        CheckoutRepository.CheckoutReceipt s1 = checkoutRepo.processCheckout(
+                new CheckoutRepository.CheckoutRequest(
+                        store.storeId, master.userId, master.role,
+                        Arrays.asList(
+                                new CartItem(indomie.product, indomieDus, 1, 0L),
+                                new CartItem(minyak.product, minyakBotol, 1, 0L)),
+                        PosConstants.PaymentMethod.TUNAI, 0L, 150_000L, null, null, null));
+        assertEquals(148_000L, s1.transaction.totalAmount);
+        assertEquals(40, db.productDao().getProductById(indomie.product.productId).stockQty);
+        assertEquals(23, db.productDao().getProductById(minyak.product.productId).stockQty);
+
+        // Kembalikan stok Indomie ke 80 untuk skenario Mockup 09 & 10
+        inventoryRepo.recordStockIn(store.storeId, indomie.product.productId, 40, 1, "Pcs",
+                master.userId, master.role, "Restock uji");
+        assertEquals(80, db.productDao().getProductById(indomie.product.productId).stockQty);
+
+        // Skenario Mockup 09: 1 dus Indomie (Rp130.000) + 2 botol Minyak (2 x Rp18.000) = Rp166.000
+        CheckoutRepository.CheckoutReceipt s2 = checkoutRepo.processCheckout(
+                new CheckoutRepository.CheckoutRequest(
+                        store.storeId, master.userId, master.role,
+                        Arrays.asList(
+                                new CartItem(indomie.product, indomieDus, 1, 0L),
+                                new CartItem(minyak.product, minyakBotol, 2, 0L)),
+                        PosConstants.PaymentMethod.TUNAI, 0L, 170_000L, null, null, null));
+        assertEquals(166_000L, s2.transaction.totalAmount);
+
+        // Kembalikan stok Indomie ke 80 untuk skenario gabungan Dus + Bungkus & proteksi batas stok
+        inventoryRepo.recordStockIn(store.storeId, indomie.product.productId, 40, 1, "Pcs",
+                master.userId, master.role, "Restock uji 2");
+
+        // 2 dus (80) + 1 bungkus (1) = 81 > stok 80 -> wajib ditolak!
+        try {
+            checkoutRepo.processCheckout(new CheckoutRepository.CheckoutRequest(
+                    store.storeId, master.userId, master.role,
+                    Arrays.asList(
+                            new CartItem(indomie.product, indomieDus, 2, 0L),
+                            new CartItem(indomie.product, indomiePcs, 1, 0L)),
+                    PosConstants.PaymentMethod.TUNAI, 0L, 300_000L, null, null, null));
+            fail("Pembelian 2 dus + 1 pcs (81) melebihi stok 80 wajib ditolak");
+        } catch (PosValidationException expected) {
+            assertTrue(expected.getMessage().contains("tidak mencukupi"));
+        }
+
+        // 1 dus (40) + 1 bungkus (1) = Rp133.500 -> sukses, stok 80 menjadi 39
+        CheckoutRepository.CheckoutReceipt s3 = checkoutRepo.processCheckout(
+                new CheckoutRepository.CheckoutRequest(
+                        store.storeId, master.userId, master.role,
+                        Arrays.asList(
+                                new CartItem(indomie.product, indomieDus, 1, 0L),
+                                new CartItem(indomie.product, indomiePcs, 1, 0L)),
+                        PosConstants.PaymentMethod.TUNAI, 0L, 150_000L, null, null, null));
+        assertEquals(133_500L, s3.transaction.totalAmount);
+        assertEquals(39, db.productDao().getProductById(indomie.product.productId).stockQty);
     }
 
     private ProductWithUnits saveSampleIndomie(int stockQty) {

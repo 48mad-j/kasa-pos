@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Floating Dark Pill Dock (#162620, sudut 20dp) -->
+<!-- Bar navigasi latar aksen KASA -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="@color/kasa_forest_dark" />

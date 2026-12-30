@@ -505,6 +505,9 @@ public class LocalBackupService {
             if (p.barcode != null && p.barcode.trim().isEmpty()) {
                 p.barcode = null;
             }
+            if (p.photoPath != null && p.photoPath.trim().isEmpty()) {
+                p.photoPath = null;
+            }
             if (p.costPrice < 0L || p.sellPrice < 0L || p.stockQty < 0 || p.minStock < 0) {
                 throw new BackupException("File backup tidak valid: harga atau stok produk bernilai negatif.");
             }

@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.nata.pos.core.data.local.dao.KasbonDao;
@@ -62,8 +63,16 @@ import com.nata.pos.core.data.local.entity.UserEntity;
         version = PosDatabase.SCHEMA_VERSION,
         exportSchema = true)
 public abstract class PosDatabase extends RoomDatabase {
-    public static final int SCHEMA_VERSION = 3;
+    public static final int SCHEMA_VERSION = 4;
     public static final String DATABASE_NAME = "nata_pos_java.db";
+
+    /** Migrasi eksplisit non-destruktif v3 -> v4: menambah kolom foto produk opsional. */
+    public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE products ADD COLUMN photo_path TEXT");
+        }
+    };
 
     private static volatile PosDatabase instance;
 
@@ -86,6 +95,7 @@ public abstract class PosDatabase extends RoomDatabase {
                                     PosDatabase.class,
                                     DATABASE_NAME)
                             .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                            .addMigrations(MIGRATION_3_4)
                             .addCallback(createSchemaCallback())
                             .build();
                 }
@@ -101,6 +111,18 @@ public abstract class PosDatabase extends RoomDatabase {
     public static PosDatabase createInMemory(@NonNull Context context) {
         return Room.inMemoryDatabaseBuilder(context.getApplicationContext(), PosDatabase.class)
                 .allowMainThreadQueries()
+                .addCallback(createSchemaCallback())
+                .build();
+    }
+
+    /**
+     * Helper pengujian migrasi file-backed memakai konfigurasi migrasi & callback yang sama dengan produksi.
+     */
+    @NonNull
+    public static PosDatabase openForTest(@NonNull Context context, @NonNull String dbName) {
+        return Room.databaseBuilder(context.getApplicationContext(), PosDatabase.class, dbName)
+                .allowMainThreadQueries()
+                .addMigrations(MIGRATION_3_4)
                 .addCallback(createSchemaCallback())
                 .build();
     }

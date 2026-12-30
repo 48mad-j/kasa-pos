@@ -22,26 +22,22 @@
             android:paddingHorizontal="28dp"
             android:paddingVertical="28dp">
 
-            <FrameLayout
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:background="@drawable/bg_dokan_thumb_rounded">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:letterSpacing="-0.03"
+                android:text="@string/brand_wordmark"
+                android:textColor="@color/kasa_accent"
+                android:textSize="32sp"
+                android:textStyle="bold|italic" />
 
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_shopping_bag"
-                    app:tint="@color/dokan_primary" />
-
-                <TextView
-                    android:id="@+id/tvLoginStoreMonogram"
-                    android:layout_width="1dp"
-                    android:layout_height="1dp"
-                    android:importantForAccessibility="no"
-                    android:visibility="gone" />
-            </FrameLayout>
+            <TextView
+                android:id="@+id/tvLoginStoreMonogram"
+                android:layout_width="1dp"
+                android:layout_height="1dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvLoginStoreName"
@@ -328,7 +324,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="20dp"
-                    app:iconTint="@color/dokan_primary" />
+                    app:iconTint="@color/dokan_primary_on_soft" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnForgotMasterPin"

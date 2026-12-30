@@ -21,7 +21,7 @@ import com.nata.pos.demo.R;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Adapter kartu riwayat penjualan Dokan dengan badge merah lembut untuk transaksi Kasbon. */
+/** Adapter kartu riwayat penjualan KASA dengan badge merah lembut untuk transaksi Kasbon. */
 public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.VH> {
     public interface Listener {
         void onSelect(@NonNull TransactionRepository.TransactionSummary summary);
@@ -80,27 +80,30 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
         holder.tvTotal.setText(CurrencyFormatter.formatRupiah(s.transaction.totalAmount));
 
+        boolean isSelected = selectedTrxId != null && selectedTrxId.equals(s.transaction.trxId);
         boolean isVoid = PosConstants.TransactionStatus.VOID.equals(s.transaction.status);
         holder.tvStatus.setText(isVoid ? "Void" : (isKasbon ? "Kasbon" : "Selesai"));
         if (isVoid) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_danger);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
-            holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger));
+            holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
             holder.tvTotal.setPaintFlags(holder.tvTotal.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
         } else if (isKasbon) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_danger);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
-            holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger));
+            holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
             holder.tvTotal.setPaintFlags(holder.tvTotal.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         } else {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_success);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_success));
-            holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_primary));
+            holder.tvTotal.setTextColor(ctx.getColor(
+                    isSelected ? R.color.dokan_primary_on_soft : R.color.dokan_primary));
             holder.tvTotal.setPaintFlags(holder.tvTotal.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         }
+        holder.tvMeta.setTextColor(ctx.getColor(
+                isSelected ? R.color.dokan_muted_on_soft : R.color.dokan_muted));
 
         if (holder.itemView instanceof MaterialCardView) {
-            boolean isSelected = selectedTrxId != null && selectedTrxId.equals(s.transaction.trxId);
             MaterialCardView card = (MaterialCardView) holder.itemView;
             card.setCardBackgroundColor(ctx.getColor(
                     isSelected ? R.color.dokan_primary_soft : R.color.dokan_panel));

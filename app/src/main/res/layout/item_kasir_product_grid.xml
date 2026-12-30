@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kartu Katalog Grid KASA (Acuan 02, 03, 06, 09, 10): Foto/Tanpa Foto + 1 Satuan atau Multi-Satuan -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cardGridRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:paddingHorizontal="6dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="14dp">
+
+    <!-- Area Foto Seragam Tinggi per Baris (126dp, radius 12dp, tanpa ikon rusak) -->
+    <FrameLayout
+        android:id="@+id/frameGridVisual"
+        android:layout_width="match_parent"
+        android:layout_height="126dp"
+        android:background="@drawable/bg_kasa_photo_placeholder">
+
+        <ImageView
+            android:id="@+id/ivGridPhoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Foto produk"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <!-- Tampilan Tanpa Foto (Acuan 06): Ukuran Kemasan nyata atau Satuan Dasar + Stok -->
+        <LinearLayout
+            android:id="@+id/panelGridNoPhoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvGridSizeCue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dokan_text"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/tvGridNoPhotoStock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dokan_muted_on_soft"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvGridName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/open_sans_bold"
+        android:maxLines="2"
+        android:textColor="@color/dokan_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/tvGridStock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:textColor="@color/dokan_muted"
+        android:textSize="12sp" />
+
+    <!-- Kontrol 1 Satuan (Acuan 02, 03, 06) -->
+    <LinearLayout
+        android:id="@+id/panelGridSingleUnit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvGridPrice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/open_sans_bold"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/dokan_text"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnGridAdd"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_kasa_stepper_pill"
+            android:clickable="true"
+            android:contentDescription="Tambah produk ke keranjang"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:fontFamily="@font/open_sans_bold"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/kasa_accent"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:id="@+id/panelGridStepper"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_kasa_stepper_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnGridMinus"
+                android:layout_width="34dp"
+                android:layout_height="40dp"
+                android:clickable="true"
+                android:contentDescription="Kurangi jumlah item"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:text="−"
+                android:textColor="@color/kasa_accent"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/tvGridQty"
+                android:layout_width="24dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:text="1"
+                android:textColor="@color/dokan_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/btnGridPlus"
+                android:layout_width="34dp"
+                android:layout_height="40dp"
+                android:clickable="true"
+                android:contentDescription="Tambah jumlah item"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:text="+"
+                android:textColor="@color/kasa_accent"
+                android:textSize="18sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Kontrol Multi-Satuan di Grid (Acuan 09 & 10) -->
+    <LinearLayout
+        android:id="@+id/panelGridMultiUnits"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/containerGridUnits"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/btnGridMoreUnits"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginTop="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="@font/open_sans_semibold"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="2dp"
+            android:text="Satuan lain"
+            android:textColor="@color/dokan_primary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+</LinearLayout>

@@ -7,7 +7,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import com.google.mlkit.vision.barcode.common.Barcode;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
+import com.nata.pos.demo.ui.common.ProductFormDialogHelper;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
 
 import org.junit.Test;
@@ -128,5 +130,66 @@ public class AppSafetyRegressionTest {
         assertEquals("A", MainActivity.extractInitials("A"));
         assertEquals("AB", MainActivity.extractInitials("Abadi"));
         assertEquals("TK", MainActivity.extractInitials("Toko (Cabang 1) Karya"));
+    }
+
+    @Test
+    public void storeMediaHelper_extractPackageSizeCue_parsesOnlyRealWeightAndVolume() {
+        assertEquals("1 kg", StoreMediaHelper.extractPackageSizeCue("Gula Pasir 1 kg"));
+        assertEquals("600 ml", StoreMediaHelper.extractPackageSizeCue("Air Mineral 600 ml"));
+        assertEquals("1 L", StoreMediaHelper.extractPackageSizeCue("Minyak Goreng 1L"));
+        assertEquals("85 g", StoreMediaHelper.extractPackageSizeCue("Indomie Goreng 85gr"));
+        assertNull(StoreMediaHelper.extractPackageSizeCue("Es Kopi Susu"));
+        assertNull(StoreMediaHelper.extractPackageSizeCue("Roti Bakar Cokelat"));
+        assertNull(StoreMediaHelper.extractPackageSizeCue(""));
+        assertNull(StoreMediaHelper.extractPackageSizeCue(null));
+    }
+
+    @Test
+    public void productFormDialogHelper_formatsIsoAndDisplayExpiryDatesCleanly() {
+        assertEquals("2026-12-30", ProductFormDialogHelper.toIsoDate(2026, 11, 30));
+        assertEquals("2027-01-05", ProductFormDialogHelper.toIsoDate(2027, 0, 5));
+        assertEquals("30 Des 2026", ProductFormDialogHelper.formatExpiryDisplay("2026-12-30"));
+        assertEquals("5 Jan 2027", ProductFormDialogHelper.formatExpiryDisplay("2027-01-05"));
+        assertEquals("", ProductFormDialogHelper.formatExpiryDisplay(null));
+        assertEquals("", ProductFormDialogHelper.formatExpiryDisplay("   "));
+    }
+
+    @Test
+    public void barcodeSheet_prioritizesRetail1dFormatsOverPromoQr() {
+        assertTrue(com.nata.pos.demo.ui.common.BarcodeSheet.isRetail1dFormat(Barcode.FORMAT_EAN_13));
+        assertTrue(com.nata.pos.demo.ui.common.BarcodeSheet.isRetail1dFormat(Barcode.FORMAT_EAN_8));
+        assertTrue(com.nata.pos.demo.ui.common.BarcodeSheet.isRetail1dFormat(Barcode.FORMAT_UPC_A));
+        assertTrue(com.nata.pos.demo.ui.common.BarcodeSheet.isRetail1dFormat(Barcode.FORMAT_CODE_128));
+        assertTrue(!com.nata.pos.demo.ui.common.BarcodeSheet.isRetail1dFormat(Barcode.FORMAT_QR_CODE));
+    }
+
+    @Test
+    public void productFormDialogHelper_calculateBulkQuarterSpec_computesExactUnitsAndWarungRounding() {
+        // Gula modal Rp16.000/kg, jual Rp17.500/kg, stok 10 kg
+        ProductFormDialogHelper.BulkQuarterSpec gula =
+                ProductFormDialogHelper.calculateBulkQuarterSpec(16_000L, 17_500L, 10);
+        assertEquals(4_000L, gula.costPerQuarter);
+        assertEquals(4_500L, gula.sellPerQuarter);
+        assertEquals(9_000L, gula.sellPerHalf);
+        assertEquals(17_500L, gula.sellPerKg);
+        assertEquals(40, gula.stockQuarters);
+        assertEquals(8, gula.minStockQuarters);
+
+        // Harga bulat kelipatan 4 (Rp16.000/kg) tidak dibulatkan naik
+        ProductFormDialogHelper.BulkQuarterSpec exact =
+                ProductFormDialogHelper.calculateBulkQuarterSpec(14_000L, 16_000L, 5);
+        assertEquals(3_500L, exact.costPerQuarter);
+        assertEquals(4_000L, exact.sellPerQuarter);
+        assertEquals(8_000L, exact.sellPerHalf);
+        assertEquals(16_000L, exact.sellPerKg);
+        assertEquals(20, exact.stockQuarters);
+
+        // Nilai nol atau negatif dinormalisasi aman
+        ProductFormDialogHelper.BulkQuarterSpec zero =
+                ProductFormDialogHelper.calculateBulkQuarterSpec(-100L, 0L, -3);
+        assertEquals(0L, zero.costPerQuarter);
+        assertEquals(0L, zero.sellPerQuarter);
+        assertEquals(0L, zero.sellPerHalf);
+        assertEquals(0, zero.stockQuarters);
     }
 }

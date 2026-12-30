@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 5 (#27-#29): Backup Lokal JSON DB v3, Paket Free/Pro & Reset Toko Dokan -->
+<!-- Backup Lokal JSON DB v4, Paket Free/Pro & Reset Toko KASA -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -11,7 +11,7 @@
         android:orientation="vertical"
         android:padding="@dimen/screen_padding_horizontal">
 
-        <!-- Kartu Skema DB v3 -->
+        <!-- Kartu Skema DB v4 -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Dokan.Card"
             android:layout_width="match_parent"
@@ -30,7 +30,7 @@
                     android:fontFamily="@font/open_sans_semibold"
                     android:paddingHorizontal="9dp"
                     android:paddingVertical="3dp"
-                    android:text="SQLite WAL · Skema DB v3"
+                    android:text="Cadangan Data Offline (v4)"
                     android:textColor="@color/dokan_success"
                     android:textSize="11sp" />
 
@@ -38,7 +38,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Ekspor seluruh 10 tabel operasional secara snapshot ACID atau pulihkan cadangan JSON dengan konfirmasi PIN 4 digit."
+                    android:text="Simpan seluruh data barang, transaksi, dan kasbon ke file cadangan, atau pulihkan dengan konfirmasi PIN 4 digit."
                     android:textColor="@color/dokan_muted"
                     android:textSize="12sp" />
 
@@ -159,7 +159,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Multi-perangkat · Outbox Cloud Sync otomatis"
+                        android:text="Multi-perangkat · Sinkronisasi cloud otomatis"
                         android:textColor="@color/dokan_muted"
                         android:textSize="12sp" />
                 </LinearLayout>

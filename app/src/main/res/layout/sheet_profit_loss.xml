@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 5 (#24-#25): Laporan Laba/Rugi Akrual, Piutang Terpisah, Grafik Tren & Ekspor PDF/Excel Dokan -->
+<!-- Laporan Laba/Rugi Akrual, Piutang Terpisah, Grafik Tren & Ekspor PDF/Excel KASA -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -61,7 +61,7 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
-        <!-- Kartu Laba Bersih Akrual Datar Dokan -->
+        <!-- Kartu Laba Bersih Akrual Datar KASA -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -73,7 +73,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Laba Bersih Akrual (Omzet - Diskon - HPP Snapshot)"
+                android:text="Laba Bersih (Omzet dikurangi Diskon dan Harga Modal)"
                 android:textColor="@color/dokan_muted"
                 android:textSize="12sp" />
 

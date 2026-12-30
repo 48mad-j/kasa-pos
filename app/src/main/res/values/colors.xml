@@ -1,47 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dokan_surface">#F8FAFC</color>
+    <!-- KASA POS Tabetei Warm Light Palette (WCAG AA verified) -->
+    <color name="kasa_accent">#E63A00</color>
+    <color name="dokan_surface">#FAF8F5</color>
     <color name="dokan_panel">#FFFFFF</color>
-    <color name="dokan_panel_soft">#F1F5F9</color>
-    <color name="dokan_border">#D9E2EF</color>
-    <color name="dokan_primary">#1D63ED</color>
-    <color name="dokan_primary_pressed">#154BB8</color>
-    <color name="dokan_primary_soft">#EFF6FF</color>
+    <color name="dokan_panel_soft">#F3EFEA</color>
+    <color name="dokan_border">#E4DFDA</color>
+    <color name="dokan_primary">#C83200</color>
+    <color name="dokan_primary_pressed">#A62900</color>
+    <color name="dokan_primary_soft">#FFE6D5</color>
+    <color name="dokan_primary_soft_border">#F2C7AC</color>
+    <color name="dokan_primary_on_soft">#B02C00</color>
     <color name="dokan_on_primary">#FFFFFF</color>
-    <color name="dokan_text">#0F172A</color>
-    <color name="dokan_muted">#52637A</color>
-    <color name="dokan_muted_on_soft">#475569</color>
+    <color name="dokan_text">#242321</color>
+    <color name="dokan_muted">#69645E</color>
+    <color name="dokan_muted_on_soft">#57524D</color>
     <color name="dokan_danger">#B91C1C</color>
-    <color name="dokan_danger_on_bg">#B91C1C</color>
+    <color name="dokan_danger_on_bg">#991B1B</color>
     <color name="dokan_danger_bg">#FEF2F2</color>
     <color name="dokan_success">#166534</color>
-    <color name="dokan_success_bg">#F0FDF4</color>
+    <color name="dokan_success_bg">#ECFDF3</color>
     <color name="dokan_warning">#92400E</color>
-    <color name="dokan_warning_bg">#FFF7ED</color>
-    <color name="dokan_pastel_amber_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_amber_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_warning_bg">#FFF6E6</color>
+
+    <!-- Warm neutral icon wells (no rainbow categories) -->
+    <color name="dokan_pastel_amber_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_amber_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_mint_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_mint_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_pastel_peach_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_peach_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_peach_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_peach_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_teal_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_teal_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_pastel_sky_bg">@color/dokan_panel_soft</color>
-    <color name="dokan_pastel_sky_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_sky_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_sky_fg">@color/dokan_primary_on_soft</color>
     <color name="dokan_pastel_lavender_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_lavender_fg">@color/dokan_muted_on_soft</color>
     <color name="dokan_pastel_olive_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_olive_fg">@color/dokan_muted_on_soft</color>
     <color name="dokan_pastel_slate_bg">@color/dokan_panel_soft</color>
     <color name="dokan_pastel_slate_fg">@color/dokan_muted_on_soft</color>
-    <color name="dokan_scrim">#990B1220</color>
-    <color name="dokan_scanner_bg">#0B1220</color>
-    <color name="dokan_scanner_surface">#111C2F</color>
-    <color name="dokan_scanner_border">#33455F</color>
-    <color name="dokan_scanner_text">#F1F5F9</color>
-    <color name="dokan_scanner_accent">#9CC2FF</color>
 
-    <!-- Alias kompatibilitas legacy kasa_* -> Dokan Light -->
+    <!-- Warm charcoal scrim & camera scanner sheet -->
+    <color name="dokan_scrim">#991E1B18</color>
+    <color name="dokan_scanner_bg">#1A1715</color>
+    <color name="dokan_scanner_surface">#26221F</color>
+    <color name="dokan_scanner_border">#4A433D</color>
+    <color name="dokan_scanner_text">#FAF8F5</color>
+    <color name="dokan_scanner_accent">#FF8A54</color>
+
+    <!-- Compatibility aliases kasa_* -> KASA Tabetei -->
     <color name="kasa_bg_canvas">@color/dokan_surface</color>
     <color name="kasa_surface_card">@color/dokan_panel</color>
     <color name="kasa_surface_soft">@color/dokan_panel_soft</color>
@@ -79,13 +87,13 @@
     <color name="kasa_on_dark_card_stroke">@color/dokan_border</color>
     <color name="kasa_on_terracotta_pill_bg">@color/dokan_primary</color>
 
-    <color name="kasa_cat_sembako">@color/dokan_pastel_amber_fg</color>
-    <color name="kasa_cat_kebutuhan">@color/dokan_pastel_teal_fg</color>
-    <color name="kasa_cat_minuman">@color/dokan_pastel_sky_fg</color>
-    <color name="kasa_cat_mie">@color/dokan_pastel_peach_fg</color>
-    <color name="kasa_cat_umum">@color/dokan_pastel_slate_fg</color>
+    <color name="kasa_cat_sembako">@color/dokan_muted_on_soft</color>
+    <color name="kasa_cat_kebutuhan">@color/dokan_muted_on_soft</color>
+    <color name="kasa_cat_minuman">@color/dokan_muted_on_soft</color>
+    <color name="kasa_cat_mie">@color/dokan_muted_on_soft</color>
+    <color name="kasa_cat_umum">@color/dokan_muted_on_soft</color>
 
-    <!-- Alias kompatibilitas legacy nata_* -->
+    <!-- Compatibility aliases nata_* -> KASA Tabetei -->
     <color name="nata_primary">@color/dokan_primary</color>
     <color name="nata_primary_pressed">@color/dokan_primary_pressed</color>
     <color name="nata_primary_soft">@color/dokan_primary_soft</color>

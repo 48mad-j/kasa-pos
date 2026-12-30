@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 2 (#05-#08): Cart & Checkout Bottom Sheet Dokan (Tunai, Transfer, QRIS Statis, Kasbon) -->
+<!-- Panel Keranjang & Checkout KASA (Acuan 03, 07, 08, 10 + Bottom Sheet Ponsel) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cartPanelRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_dokan_bottom_sheet"
+    android:background="@color/dokan_panel"
     android:orientation="vertical">
 
-    <!-- Drag Handle Sheet -->
+    <!-- Drag Handle Sheet (khusus Ponsel Bottom Sheet) -->
     <View
         android:id="@+id/cartDragHandle"
         android:layout_width="40dp"
@@ -23,33 +23,56 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingTop="8dp"
-        android:paddingBottom="6dp">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="10dp">
 
-        <TextView
-            android:id="@+id/tvCartHeaderTitle"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="@font/open_sans_bold"
-            android:maxLines="1"
-            android:text="Keranjang &amp; Checkout"
-            android:textColor="@color/dokan_text"
-            android:textSize="17sp" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvCartHeaderTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:maxLines="1"
+                android:text="Keranjang"
+                android:textColor="@color/dokan_text"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/tvCartHeaderSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/dokan_muted"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCartClear"
             style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/touch_target_min"
-            android:fontFamily="@font/open_sans_semibold"
-            android:minHeight="@dimen/touch_target_min"
-            android:text="Kosongkan"
-            android:textAllCaps="false"
-            android:textColor="@color/dokan_danger"
-            android:textSize="13sp" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Kosongkan keranjang"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="0dp"
+            android:text=""
+            app:icon="@drawable/ic_trash"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/dokan_muted" />
     </LinearLayout>
 
     <View
@@ -62,7 +85,7 @@
         android:id="@+id/panelCartStageTabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+        android:layout_marginHorizontal="20dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/bg_dokan_segmented"
         android:orientation="horizontal"
@@ -96,16 +119,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingVertical="14dp">
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp">
 
             <TextView
                 android:id="@+id/tvCartEmptyState"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:paddingVertical="28dp"
-                android:text="Keranjang masih kosong. Ketuk + Tambah pada daftar produk."
+                android:paddingVertical="36dp"
+                android:text="@string/kasir_cart_empty"
                 android:textColor="@color/dokan_muted"
                 android:textSize="13sp" />
 
@@ -127,8 +150,8 @@
                     style="@style/Widget.Dokan.TextInputLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:hint="Diskon seluruh nota (Rp)">
+                    android:layout_marginTop="12dp"
+                    android:hint="Diskon seluruh nota (Rp, opsional)">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etOrderDiscount"
@@ -137,18 +160,22 @@
                         android:fontFeatureSettings="tnum"
                         android:inputType="number"
                         android:maxLines="1"
-                        android:text="0"
+                        android:selectAllOnFocus="true"
                         android:textColor="@color/dokan_text" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Kartu Ringkasan Total Lembut Dokan -->
+                <!-- Ringkasan Subtotal / Diskon / Total (Acuan 03, 07, 10) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_dokan_input"
-                    android:orientation="vertical"
-                    android:padding="14dp">
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/dokan_border" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -159,9 +186,9 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Subtotal item"
-                            android:textColor="@color/dokan_muted_on_soft"
-                            android:textSize="13sp" />
+                            android:text="Subtotal"
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="14sp" />
 
                         <TextView
                             android:id="@+id/tvCartSubtotal"
@@ -171,22 +198,22 @@
                             android:fontFeatureSettings="tnum"
                             android:text="Rp0"
                             android:textColor="@color/dokan_text"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="horizontal">
 
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Diskon nota"
-                            android:textColor="@color/dokan_muted_on_soft"
-                            android:textSize="13sp" />
+                            android:text="Diskon"
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="14sp" />
 
                         <TextView
                             android:id="@+id/tvCartDiscount"
@@ -195,14 +222,14 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:fontFeatureSettings="tnum"
                             android:text="Rp0"
-                            android:textColor="@color/dokan_danger"
-                            android:textSize="13sp" />
+                            android:textColor="@color/dokan_text"
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginVertical="10dp"
+                        android:layout_marginVertical="12dp"
                         android:background="@color/dokan_border" />
 
                     <LinearLayout
@@ -216,9 +243,9 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="@font/open_sans_bold"
-                            android:text="Total tagihan"
+                            android:text="Total"
                             android:textColor="@color/dokan_text"
-                            android:textSize="14sp" />
+                            android:textSize="18sp" />
 
                         <TextView
                             android:id="@+id/tvCartTotal"
@@ -227,7 +254,7 @@
                             android:fontFamily="@font/open_sans_bold"
                             android:fontFeatureSettings="tnum"
                             android:text="Rp0"
-                            android:textColor="@color/dokan_primary"
+                            android:textColor="@color/dokan_text"
                             android:textSize="22sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -236,10 +263,16 @@
                     android:id="@+id/btnCartGotoPay"
                     style="@style/Widget.Dokan.Button.Primary"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="16dp"
                     android:layout_marginBottom="14dp"
-                    android:text="Lanjut ke Pembayaran" />
+                    android:text="@string/kasir_btn_pay"
+                    android:textSize="16sp"
+                    app:icon="@drawable/ic_arrow_right"
+                    app:iconGravity="textEnd"
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/dokan_on_primary" />
             </LinearLayout>
 
             <!-- TAHAP 2: Pembayaran (Tunai, Transfer, QRIS Statis, Kasbon) -->
@@ -250,7 +283,7 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- Ringkasan Total Lembut Dokan + Ubah Item -->
+                <!-- Ringkasan Total Belanja (Acuan 08) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -269,7 +302,8 @@
                             android:id="@+id/tvPayStageItemCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Total bayar"
+                            android:fontFeatureSettings="tnum"
+                            android:text="Total belanja"
                             android:textColor="@color/dokan_muted_on_soft"
                             android:textSize="12sp" />
 
@@ -281,8 +315,8 @@
                             android:fontFamily="@font/open_sans_bold"
                             android:fontFeatureSettings="tnum"
                             android:text="Rp0"
-                            android:textColor="@color/dokan_primary"
-                            android:textSize="22sp" />
+                            android:textColor="@color/dokan_text"
+                            android:textSize="24sp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -303,15 +337,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:fontFamily="@font/open_sans_semibold"
+                    android:fontFamily="@font/open_sans_bold"
                     android:text="Metode pembayaran"
-                    android:textColor="@color/dokan_muted"
-                    android:textSize="12sp" />
+                    android:textColor="@color/dokan_text"
+                    android:textSize="13sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.card.MaterialCardView
@@ -338,7 +372,7 @@
                                 android:layout_height="20dp"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_wallet"
-                                app:tint="@color/dokan_primary" />
+                                app:tint="@color/dokan_primary_on_soft" />
 
                             <TextView
                                 android:id="@+id/tvPayTunai"
@@ -347,7 +381,7 @@
                                 android:layout_marginTop="4dp"
                                 android:fontFamily="@font/open_sans_semibold"
                                 android:text="Tunai"
-                                android:textColor="@color/dokan_primary"
+                                android:textColor="@color/dokan_primary_on_soft"
                                 android:textSize="12sp" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
@@ -474,7 +508,7 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
-                <!-- Panel Tunai (#05) -->
+                <!-- Panel Tunai -->
                 <LinearLayout
                     android:id="@+id/panelTunai"
                     android:layout_width="match_parent"
@@ -520,7 +554,7 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- Panel Transfer (#06) -->
+                <!-- Panel Transfer -->
                 <LinearLayout
                     android:id="@+id/panelTransferInfo"
                     android:layout_width="match_parent"
@@ -548,7 +582,7 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <!-- Panel QRIS Statis Offline (#07) -->
+                <!-- Panel QRIS Statis Offline -->
                 <LinearLayout
                     android:id="@+id/panelQrisCard"
                     android:layout_width="match_parent"
@@ -568,7 +602,7 @@
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp"
                         android:text="QRIS Statis Offline"
-                        android:textColor="@color/dokan_primary"
+                        android:textColor="@color/dokan_primary_on_soft"
                         android:textSize="11sp" />
 
                     <ImageView
@@ -604,7 +638,7 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <!-- Panel Kasbon (#08) -->
+                <!-- Panel Kasbon -->
                 <LinearLayout
                     android:id="@+id/panelKasbonCustomer"
                     android:layout_width="match_parent"
@@ -665,10 +699,11 @@
                     android:id="@+id/btnProcessCheckout"
                     style="@style/Widget.Dokan.Button.Primary"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="52dp"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="16dp"
-                    android:text="Selesaikan pembayaran" />
+                    android:text="Selesaikan pembayaran"
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

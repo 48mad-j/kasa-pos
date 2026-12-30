@@ -282,7 +282,7 @@ public class TransaksiFragment extends Fragment {
                     if (progressLoading != null) progressLoading.setVisibility(View.GONE);
                     tvHistoryPulseLabel.setText("Catatan retur barang");
                     tvHistoryPulseOmzet.setText(logs.size() + " kejadian");
-                    tvHistoryPulseCounts.setText("BR-02");
+                    tvHistoryPulseCounts.setText("Tercatat");
                     returnLogAdapter.submitList(logs, productNames);
                     boolean empty = logs.isEmpty();
                     if (panelEmpty != null) panelEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
@@ -475,8 +475,8 @@ public class TransaksiFragment extends Fragment {
         tvBody.setText(body.toString());
 
         byte[] escPos = ReceiptFormatter.buildEscPosBytes(detail.toCheckoutReceipt(), null);
-        tvMeta.setText("Status: " + detail.transaction.status
-                + " · ESC/POS (" + detail.store.paperSize + "mm): " + escPos.length + " bytes");
+        tvMeta.setText("Status: " + (isVoid ? "Dibatalkan" : "Selesai")
+                + " · Kertas struk " + detail.store.paperSize + "mm");
 
         root.findViewById(R.id.btnDetailReprint).setOnClickListener(v -> printer.send(v, viewModel, escPos));
         root.findViewById(R.id.btnDetailShareWa).setOnClickListener(v ->
@@ -503,7 +503,7 @@ public class TransaksiFragment extends Fragment {
             if (user == null || voidInFlight[0]) return;
             String reason = etVoidReason.getText() != null ? etVoidReason.getText().toString().trim() : "";
             if (reason.length() < 5) {
-                tvVoidErr.setText("Alasan Void wajib diisi minimal 5 karakter.");
+                tvVoidErr.setText("Alasan pembatalan wajib diisi minimal 5 karakter.");
                 tvVoidErr.setVisibility(View.VISIBLE);
                 return;
             }
@@ -521,7 +521,7 @@ public class TransaksiFragment extends Fragment {
                         voidInFlight[0] = false;
                         if (!isAdded() || getView() == null) return;
                         Toast.makeText(requireContext(),
-                                "Transaksi di-VOID & stok telah dikembalikan (VOID_RESTORE).",
+                                "Transaksi dibatalkan dan stok barang sudah dikembalikan.",
                                 Toast.LENGTH_LONG).show();
                         if (onDismissAfterVoid != null) onDismissAfterVoid.run();
                     });
@@ -629,7 +629,7 @@ public class TransaksiFragment extends Fragment {
                     ? "STATUS: LUNAS (Rp0)"
                     : "Sisa: " + CurrencyFormatter.formatRupiah(remaining));
             tvHeroRemain.setTextColor(requireContext().getColor(
-                    remaining == 0L ? R.color.dokan_success : R.color.dokan_danger));
+                    remaining == 0L ? R.color.dokan_success : R.color.dokan_danger_on_bg));
 
             boolean isLunas = remaining <= 0L;
             btnSubmit.setEnabled(!isLunas);

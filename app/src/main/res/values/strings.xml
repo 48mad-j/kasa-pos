@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KASA POS</string>
+    <string name="brand_wordmark">KASA</string>
     <string name="tab_kasir">Kasir</string>
     <string name="tab_barang">Barang</string>
     <string name="tab_transaksi">Riwayat</string>
     <string name="tab_profil">Profil</string>
 
     <string name="setup_title">Setup Toko Pertama Kali</string>
-    <string name="setup_subtitle">100% Offline • SQLite Lokal v3 • Mode 1 Pemilik</string>
+    <string name="setup_subtitle">100% Offline · SQLite Lokal v4 · Mode 1 Pemilik</string>
     <string name="setup_btn_finish">Simpan &amp; Mulai Kasir</string>
     <string name="setup_btn_restore">Pulihkan dari File Backup JSON</string>
 
@@ -15,12 +16,13 @@
     <string name="login_subtitle">Masukkan 4 digit PIN atau gunakan sidik jari</string>
     <string name="login_forgot_pin">Lupa PIN?</string>
 
-    <string name="kasir_search_hint">Nama atau barcode</string>
+    <string name="kasir_search_hint">Cari barang</string>
+    <string name="kasir_scanner_hint">Pindai barcode atau cari barang</string>
     <string name="kasir_barcode_hint">Scan / ketik barcode produk</string>
-    <string name="kasir_cart_empty">Keranjang kosong. Ketuk + Tambah pada produk.</string>
-    <string name="kasir_btn_pay">Proses Pembayaran</string>
+    <string name="kasir_cart_empty">Keranjang kosong. Pilih produk untuk mulai transaksi.</string>
+    <string name="kasir_btn_pay">Bayar</string>
 
-    <string name="barang_search_hint">Nama, kategori, atau barcode</string>
+    <string name="barang_search_hint">Cari nama, kategori, atau barcode</string>
     <string name="barang_btn_add">+ Barang</string>
     <string name="barang_btn_kulakan">Daftar Kulakan</string>
 

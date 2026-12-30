@@ -10,13 +10,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
-import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,7 +35,6 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
@@ -56,6 +52,7 @@ import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.common.BarcodeSheet;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.KasaUiHelper;
+import com.nata.pos.demo.ui.common.ProductFormDialogHelper;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -70,7 +67,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Modul 3: Stok, Import Massal, Tambah Barang, Kulakan & Stok Masuk/Retur (KASA Warm Slate).
+ * Modul 3: Stok, Import Massal, Tambah Barang, Kulakan & Stok Masuk/Retur (KASA).
  */
 public class BarangFragment extends Fragment {
     private enum FilterMode { ALL, EMPTY, LOW_STOCK, EXPIRED, ARCHIVED }
@@ -103,12 +100,41 @@ public class BarangFragment extends Fragment {
     private boolean isSeedingSample = false;
     @Nullable private Dialog activeDialog;
     @Nullable private BottomSheetDialog activeSheet;
+    @Nullable private ProductFormDialogHelper.PhotoPickCallback pendingPhotoPickCallback;
 
     private String searchQuery = "";
     private FilterMode filterMode = FilterMode.ALL;
 
     private final ActivityResultLauncher<String[]> importCsvLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importProductsFromCsvUri);
+    private final ActivityResultLauncher<String[]> pickProductPhotoLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && pendingPhotoPickCallback != null && isAdded()) {
+                    pendingPhotoPickCallback.onPhotoPicked(uri);
+                }
+            });
+
+    private final ProductFormDialogHelper.PhotoPickerBridge photoPickerBridge =
+            new ProductFormDialogHelper.PhotoPickerBridge() {
+                @Override
+                public void requestPickPhoto(@NonNull ProductFormDialogHelper.PhotoPickCallback callback) {
+                    pendingPhotoPickCallback = callback;
+                    try {
+                        pickProductPhotoLauncher.launch(new String[]{"image/*"});
+                    } catch (ActivityNotFoundException e) {
+                        pendingPhotoPickCallback = null;
+                        if (isAdded()) {
+                            Toast.makeText(requireContext(),
+                                    "Perangkat tidak memiliki aplikasi pemilih gambar.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }
+
+                @Override
+                public void clearPendingPhotoCallback() {
+                    pendingPhotoPickCallback = null;
+                }
+            };
 
     @Nullable
     @Override
@@ -340,8 +366,8 @@ public class BarangFragment extends Fragment {
                 panelArchiveBar.setVisibility(showArchBar ? View.VISIBLE : View.GONE);
                 if (showArchBar) {
                     tvArchiveHint.setText(mode == FilterMode.ARCHIVED
-                            ? "Menampilkan produk diarsipkan (soft-delete)"
-                            : fArchived + " produk diarsipkan");
+                            ? "Menampilkan barang yang diarsipkan (disembunyikan dari Kasir)"
+                            : fArchived + " barang diarsipkan");
                     btnToggleArchive.setText(mode == FilterMode.ARCHIVED
                             ? "Kembali ke aktif"
                             : "Lihat arsip (" + fArchived + ")");
@@ -559,194 +585,22 @@ public class BarangFragment extends Fragment {
         });
     }
 
-    /** Modul 3: Form Tambah / Edit Barang dengan 3 kartu terkelompok & dual CTA. */
+    /** Form Tambah / Edit Barang dengan pemilih foto opsional & kalender kedaluwarsa. */
     private void showProductFormDialog(@Nullable ProductWithUnits existing) {
-        View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_product_form, null, false);
-        TextInputEditText etName = form.findViewById(R.id.etFormProdName);
-        TextInputLayout tilBarcode = form.findViewById(R.id.tilFormProdBarcode);
-        TextInputEditText etBarcode = form.findViewById(R.id.etFormProdBarcode);
-        TextInputEditText etCategory = form.findViewById(R.id.etFormProdCategory);
-        TextInputEditText etCost = form.findViewById(R.id.etFormProdCost);
-        TextInputEditText etSell = form.findViewById(R.id.etFormProdSell);
-        TextInputEditText etBaseUnit = form.findViewById(R.id.etFormProdBaseUnit);
-        TextInputEditText etStock = form.findViewById(R.id.etFormProdStock);
-        TextInputEditText etMinStock = form.findViewById(R.id.etFormProdMinStock);
-        TextInputEditText etExpiry = form.findViewById(R.id.etFormProdExpiry);
-        LinearLayout containerExtra = form.findViewById(R.id.containerExtraUnits);
-        MaterialButton btnSaveAddMore = form.findViewById(R.id.btnFormSaveAndAddMore);
-        MaterialButton btnSaveFinish = form.findViewById(R.id.btnFormSaveAndFinish);
-
-        if (tilBarcode != null) {
-            tilBarcode.setEndIconOnClickListener(v -> scanner.show(false, (view, code) -> {
-                etBarcode.setText(code);
-                scanner.dismiss();
-            }, view -> ((TextView) view.findViewById(R.id.btnScannerSubmit)).setText("Gunakan")));
-        }
-
-        List<ExtraUnitRow> extraRows = new ArrayList<>();
-        form.findViewById(R.id.btnFormAddExtraUnit)
-                .setOnClickListener(v -> addExtraUnitRow(containerExtra, extraRows, null, "", "", ""));
-
-        if (existing != null) {
-            ProductEntity p = existing.product;
-            etName.setText(p.name);
-            etBarcode.setText(p.barcode != null ? p.barcode : "");
-            etCategory.setText(p.category);
-            etCost.setText(String.valueOf(p.costPrice));
-            etSell.setText(String.valueOf(p.sellPrice));
-            etBaseUnit.setText(p.baseUnit);
-            etStock.setText(String.valueOf(p.stockQty));
-            etMinStock.setText(String.valueOf(p.minStock));
-            etExpiry.setText(p.expiredDate != null ? p.expiredDate : "");
-            for (ProductUnitEntity u : existing.units) {
-                if (!u.isBase) {
-                    addExtraUnitRow(containerExtra, extraRows, u.unitId,
-                            u.unitName, String.valueOf(u.conversionQty), String.valueOf(u.unitPrice));
-                }
-            }
-            btnSaveAddMore.setVisibility(View.GONE);
-            btnSaveFinish.setText("Simpan Perubahan");
-        }
-
-        Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(existing == null ? "Tambah Barang Baru" : "Ubah Barang")
-                .setView(form)
-                .setNegativeButton(R.string.action_cancel, null)
-                .create();
-        trackDialog(dialog);
-
-        final boolean[] savingProduct = {false};
-        View.OnClickListener handleSave = v -> {
-            if (savingProduct[0]) return;
-            boolean addMore = (v.getId() == R.id.btnFormSaveAndAddMore);
-            StoreEntity store = viewModel.getStoreValue();
-            UserEntity user = viewModel.getUserValue();
-            if (store == null || user == null) return;
-
-            try {
-                List<InventoryRepository.ProductUnitDraft> drafts = new ArrayList<>();
-                for (ExtraUnitRow row : extraRows) {
-                    String uName = row.etUnitName.getText().toString().trim();
-                    String convStr = row.etConv.getText().toString().trim();
-                    String priceStr = row.etPrice.getText().toString().trim();
-                    if (uName.isEmpty() && convStr.isEmpty() && priceStr.isEmpty()) continue;
-                    drafts.add(new InventoryRepository.ProductUnitDraft(
-                            row.unitId, uName, (int) parseRawLong(convStr), parseRawLong(priceStr)));
-                }
-
-                InventoryRepository.SaveProductInput input = new InventoryRepository.SaveProductInput(
-                        store.storeId, user.userId, user.role,
-                        existing != null ? existing.product.productId : null,
-                        readText(etName), readText(etBarcode), readText(etCategory), readText(etBaseUnit),
-                        parseLongOrZero(etCost), parseLongOrZero(etSell),
-                        (int) parseLongOrZero(etStock), (int) parseLongOrZero(etMinStock),
-                        readText(etExpiry), drafts);
-
-                savingProduct[0] = true;
-                btnSaveAddMore.setEnabled(false);
-                btnSaveFinish.setEnabled(false);
-
-                viewModel.runIo(() -> {
-                    try {
-                        viewModel.getInventoryRepo().saveProduct(input);
-                        viewModel.notifyDataChanged();
-                        mainHandler.post(() -> {
-                            savingProduct[0] = false;
-                            if (!isAdded() || getView() == null) return;
-                            btnSaveAddMore.setEnabled(true);
-                            btnSaveFinish.setEnabled(true);
-                            Toast.makeText(requireContext(),
-                                    "Barang tersimpan & log audit tercatat.", Toast.LENGTH_SHORT).show();
-                            if (addMore) {
-                                etName.setText("");
-                                etBarcode.setText("");
-                                etCost.setText("");
-                                etSell.setText("");
-                                etStock.setText("0");
-                                etExpiry.setText("");
-                                containerExtra.removeAllViews();
-                                extraRows.clear();
-                                etName.requestFocus();
-                            } else {
-                                dialog.dismiss();
-                            }
-                        });
-                    } catch (Exception e) {
-                        mainHandler.post(() -> {
-                            savingProduct[0] = false;
-                            if (!isAdded() || getView() == null) return;
-                            btnSaveAddMore.setEnabled(true);
-                            btnSaveFinish.setEnabled(true);
-                            Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                        });
-                    }
+        if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+        final Dialog[] ref = new Dialog[1];
+        ref[0] = ProductFormDialogHelper.showInventoryForm(
+                this,
+                viewModel,
+                scanner,
+                photoPickerBridge,
+                existing,
+                (saved, addMore) -> Toast.makeText(
+                        requireContext(), "Barang berhasil disimpan.", Toast.LENGTH_SHORT).show(),
+                () -> {
+                    if (activeDialog == ref[0]) activeDialog = null;
                 });
-            } catch (Exception e) {
-                Toast.makeText(requireContext(), "Input tidak valid: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
-        };
-
-        btnSaveAddMore.setOnClickListener(handleSave);
-        btnSaveFinish.setOnClickListener(handleSave);
-        dialog.show();
-    }
-
-    private void addExtraUnitRow(
-            @NonNull LinearLayout container,
-            @NonNull List<ExtraUnitRow> rows,
-            @Nullable String unitId,
-            @NonNull String name,
-            @NonNull String conv,
-            @NonNull String price) {
-        float d = getResources().getDisplayMetrics().density;
-        LinearLayout rowLayout = new LinearLayout(requireContext());
-        rowLayout.setOrientation(LinearLayout.HORIZONTAL);
-        rowLayout.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
-
-        int hPad = (int) (10 * d);
-        int minH = (int) (48 * d);
-        int gap = (int) (6 * d);
-
-        EditText etName = new EditText(requireContext());
-        etName.setHint("Satuan (Dus)");
-        etName.setText(name);
-        etName.setMinHeight(minH);
-        etName.setBackgroundResource(R.drawable.bg_dokan_input);
-        etName.setPadding(hPad, 0, hPad, 0);
-        etName.setTextSize(13f);
-        LinearLayout.LayoutParams lpName = new LinearLayout.LayoutParams(0, minH, 1.2f);
-        lpName.setMarginEnd(gap);
-        etName.setLayoutParams(lpName);
-
-        EditText etConv = new EditText(requireContext());
-        etConv.setHint("Isi");
-        etConv.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etConv.setText(conv);
-        etConv.setMinHeight(minH);
-        etConv.setBackgroundResource(R.drawable.bg_dokan_input);
-        etConv.setPadding(hPad, 0, hPad, 0);
-        etConv.setTextSize(13f);
-        etConv.setFontFeatureSettings("tnum");
-        LinearLayout.LayoutParams lpConv = new LinearLayout.LayoutParams(0, minH, 0.8f);
-        lpConv.setMarginEnd(gap);
-        etConv.setLayoutParams(lpConv);
-
-        EditText etPrice = new EditText(requireContext());
-        etPrice.setHint("Harga Rp");
-        etPrice.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etPrice.setText(price);
-        etPrice.setMinHeight(minH);
-        etPrice.setBackgroundResource(R.drawable.bg_dokan_input);
-        etPrice.setPadding(hPad, 0, hPad, 0);
-        etPrice.setTextSize(13f);
-        etPrice.setFontFeatureSettings("tnum");
-        etPrice.setLayoutParams(new LinearLayout.LayoutParams(0, minH, 1.2f));
-
-        rowLayout.addView(etName);
-        rowLayout.addView(etConv);
-        rowLayout.addView(etPrice);
-        container.addView(rowLayout);
-        rows.add(new ExtraUnitRow(unitId, etName, etConv, etPrice));
+        activeDialog = ref[0];
     }
 
     /** Modul 3: Daftar Kulakan (Menipis vs Semua) berbasis RecyclerView anti-ANR + Sticky Footer. */
@@ -1089,10 +943,10 @@ public class BarangFragment extends Fragment {
         boolean currentlyArchived = item.product.isArchived;
 
         Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(currentlyArchived ? "Pulihkan Barang?" : "Arsipkan Barang?")
+                .setTitle(currentlyArchived ? "Tampilkan Lagi di Kasir?" : "Arsipkan Barang?")
                 .setMessage(currentlyArchived
-                        ? "Pulihkan \"" + item.product.name + "\" ke katalog aktif & indeks pencarian FTS4?"
-                        : "Barang \"" + item.product.name + "\" akan disembunyikan dari kasir (soft-delete). Riwayat transaksi tetap aman & barcode dibebaskan.")
+                        ? "Tampilkan kembali \"" + item.product.name + "\" ke daftar barang aktif dan Kasir?"
+                        : "Barang \"" + item.product.name + "\" akan disembunyikan dari Kasir. Riwayat penjualan lama tetap aman dan barcode dapat dipakai lagi.")
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(currentlyArchived ? "Pulihkan" : "Arsipkan", (d, w) -> viewModel.runIo(() -> {
                     try {
@@ -1128,6 +982,7 @@ public class BarangFragment extends Fragment {
         if (activeSheet != null && activeSheet.isShowing()) activeSheet.dismiss();
         activeDialog = null;
         activeSheet = null;
+        pendingPhotoPickCallback = null;
     }
 
     @NonNull
@@ -1148,19 +1003,5 @@ public class BarangFragment extends Fragment {
     private static long parseRawLong(@NonNull String raw) {
         Long val = CurrencyFormatter.parseRupiah(raw);
         return val == null ? 0L : val;
-    }
-
-    private static final class ExtraUnitRow {
-        @Nullable final String unitId;
-        final EditText etUnitName;
-        final EditText etConv;
-        final EditText etPrice;
-
-        ExtraUnitRow(@Nullable String unitId, EditText etUnitName, EditText etConv, EditText etPrice) {
-            this.unitId = unitId;
-            this.etUnitName = etUnitName;
-            this.etConv = etConv;
-            this.etPrice = etPrice;
-        }
     }
 }

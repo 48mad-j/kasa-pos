@@ -46,9 +46,9 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Host Activity Utama Dokan POS (Light & Official Dark UI):
+ * Host Activity Utama KASA POS:
  * - Mendukung navigasi bawah (< 840dp) dan rail samping (>= 840dp) via NavigationBarView
- * - Dukungan penuh tema Terang, Gelap, dan Sistem (Theme.Material3.DayNight.NoActionBar)
+ * - Tablet (>= 600dp) selalu memakai mode terang KASA; ponsel mendukung Terang, Gelap, dan Sistem
  * - Badge jumlah stok kritis/habis live pada tab Barang, skala teks Normal/Besar, dan Panduan 10 Langkah
  */
 public class MainActivity extends AppCompatActivity {
@@ -58,25 +58,26 @@ public class MainActivity extends AppCompatActivity {
     private static final float FONT_SCALE_LARGE = 1.12f;
 
     private static final String[][] TOUR_STEPS = {
-        {"Setup 2 langkah yang ringkas", "Atur identitas toko, PIN 4 digit, opsi kunci layar & sidik jari di langkah 1, lalu pertanyaan pemulihan offline di langkah 2."},
-        {"Kunci PIN 4 digit & Sidik Jari", "Buka aplikasi lewat PIN 4 digit atau sidik jari perangkat. Salah 5 kali mengunci keypad 30 detik; kunci layar juga bisa dimatikan di Profil."},
-        {"Kasir cepat: Tunai dan Catat Kasbon", "Gunakan segmented toggle Penjualan Tunai atau Catat Kasbon di atas katalog, cari lewat FTS4, dan sesuaikan jumlah langsung dengan stepper inline."},
-        {"Multi-satuan langsung di baris produk", "Produk eceran dan grosir (seperti Botol dan Dus) menampilkan tombol satuan langsung di katalog tanpa membuka dialog tambahan."},
-        {"Pindai barcode", "Ketuk ikon barcode, lalu arahkan kamera ke satu barang. Anda juga bisa mengetik kode atau memakai pemindai eksternal."},
-        {"Checkout Bottom Sheet & uang cepat", "Ketuk Sticky Cart Bar untuk membuka sheet checkout: pilih Tunai dengan chip uang cepat, Transfer, QRIS Statis Offline, atau Kasbon."},
-        {"Barang, stok tipis, dan FAB tambah", "Saring Semua, Stok Tipis, atau Expired dalam 1 ketuk, lihat status stok jelas, lalu tambah barang baru lewat tombol + di sudut kanan bawah."},
-        {"Kulakan dan impor barang", "Buka Kulakan untuk melihat stok yang menipis. Untuk menambah banyak barang, pilih ikon impor di tab Barang lalu pilih CSV atau Excel (.xlsx)."},
-        {"Riwayat transaksi & buku kasbon", "Beralih cepat antara Riwayat Transaksi dan Buku Kasbon. Catat cicilan atau Bayar Lunas dengan bukti cetak ESC/POS dan kirim WA."},
-        {"Hub Profil & Pengaturan Keamanan", "Pantau Omzet, Laba Bersih Akrual, dan Kasbon di bagian atas, lalu atur keamanan PIN & sidik jari, printer, backup DB v3, dan tema Terang/Gelap."}
+        {"Atur toko dalam 2 langkah", "Isi nama toko, PIN 4 digit, dan opsi sidik jari di langkah 1, lalu pertanyaan pengaman di langkah 2 jika suatu saat lupa PIN."},
+        {"Kunci PIN 4 digit dan Sidik Jari", "Buka aplikasi lewat PIN 4 digit atau sidik jari HP. Jika tidak perlu layar kunci, matikan kapan saja di menu Profil > Keamanan."},
+        {"Kasir 3 tampilan: Daftar, Grid, Pemindai", "Pilih tampilan Daftar, Grid foto, atau Pemindai barcode sesuai kenyamanan tanpa kehilangan isi keranjang belanja."},
+        {"Multi-satuan langsung di kartu barang", "Barang eceran dan grosir (seperti Bungkus dan Dus) bisa langsung diketuk satuannya dari daftar maupun grid foto."},
+        {"Pindai barcode dan tambah barang cepat", "Ketuk ikon barcode untuk memindai dengan autofokus dan zoom. Jika barcode belum terdaftar, form Tambah Barang terbuka otomatis lalu barang langsung masuk keranjang."},
+        {"Bayar Tunai, Transfer, QRIS, atau Kasbon", "Ketuk bilah Bayar di bawah atau panel Keranjang di tablet untuk memilih cara bayar lalu cetak struk atau kirim ke WhatsApp."},
+        {"Kelola barang, foto, dan tanggal kedaluwarsa", "Tambahkan foto produk opsional dan pilih tanggal kedaluwarsa langsung dari kalender tanpa perlu mengetik manual."},
+        {"Daftar kulakan dan impor Excel/CSV", "Buka Kulakan untuk melihat barang yang stoknya menipis, atau impor banyak barang sekaligus dari file Excel (.xlsx) atau CSV."},
+        {"Riwayat transaksi dan buku kasbon", "Cek nota penjualan, batalkan transaksi jika perlu, serta catat cicilan atau pelunasan kasbon lengkap dengan bukti pembayaran."},
+        {"Laporan Laba dan Pengaturan Toko", "Pantau Omzet, Laba Bersih, dan Kasbon di tab Profil, lalu atur printer Bluetooth, tampilan struk, dan cadangan data offline."}
     };
 
     private PosAppViewModel viewModel;
 
     private View topAppBar;
     @Nullable private View topAppBarDivider;
+    @Nullable private View splashLoadingRoot;
     private View bottomNavContainer;
     private View fragmentContainer;
-    private TextView tvTopStoreAvatar;
+    @Nullable private TextView tvTopStoreAvatar;
     private TextView tvTopStoreName;
     private TextView tvTopUserRole;
     @Nullable private ImageButton btnTopScanBarcode;
@@ -110,12 +111,23 @@ public class MainActivity extends AppCompatActivity {
         return context.getSharedPreferences(PREFS_UI, MODE_PRIVATE).getBoolean(KEY_LARGE_TEXT, false);
     }
 
+    public static boolean isTabletDevice(@NonNull Context context) {
+        return context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
     public static int getThemeMode(@NonNull Context context) {
+        if (isTabletDevice(context)) {
+            return AppCompatDelegate.MODE_NIGHT_NO;
+        }
         return context.getSharedPreferences(PREFS_UI, MODE_PRIVATE)
                 .getInt(KEY_THEME_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
     }
 
     public void setThemeMode(int mode) {
+        if (isTabletDevice(this)) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+            return;
+        }
         if (getThemeMode(this) == mode) return;
         getSharedPreferences(PREFS_UI, MODE_PRIVATE)
                 .edit()
@@ -137,6 +149,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public boolean isNightModeActive() {
+        if (isTabletDevice(this)) {
+            return false;
+        }
         int uiMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return uiMode == Configuration.UI_MODE_NIGHT_YES;
     }
@@ -153,6 +168,7 @@ public class MainActivity extends AppCompatActivity {
 
         topAppBar = findViewById(R.id.topAppBar);
         topAppBarDivider = findViewById(R.id.topAppBarDivider);
+        splashLoadingRoot = findViewById(R.id.splashLoadingRoot);
         bottomNavContainer = findViewById(R.id.bottomNavContainer);
         fragmentContainer = findViewById(R.id.fragmentContainer);
         tvTopStoreAvatar = findViewById(R.id.tvTopStoreAvatar);
@@ -181,7 +197,7 @@ public class MainActivity extends AppCompatActivity {
         applyEdgeToEdgeInsets();
 
         viewModel = new ViewModelProvider(this).get(PosAppViewModel.class);
-        KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.UI, "MainActivity Dokan POS siap", false);
+        KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.UI, "MainActivity KASA POS siap", false);
 
         btnTopLogout.setOnClickListener(v -> confirmLogout());
         btnTopResetCart.setOnClickListener(v -> confirmResetCart());
@@ -257,7 +273,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             getWindow().setStatusBarColor(getColor(
-                    forceDark ? R.color.dokan_scanner_bg : R.color.dokan_surface));
+                    forceDark ? R.color.dokan_scanner_bg : R.color.dokan_panel));
             getWindow().setNavigationBarColor(getColor(R.color.dokan_panel));
         }
     }
@@ -267,6 +283,13 @@ public class MainActivity extends AppCompatActivity {
         final int bottomNavBaseBottom = bottomNavContainer.getPaddingBottom();
         final int bottomNavBaseTop = bottomNavContainer.getPaddingTop();
         final boolean isRail = bottomNavigation instanceof NavigationRailView;
+
+        // Cegah Material 3 BottomNavigationView / NavigationRailView menambah inset sistem ganda
+        // karena bottomNavContainer sudah menangani padding system bar secara terpusat.
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNavigation, (nav, insets) -> {
+            nav.setPadding(nav.getPaddingLeft(), 0, nav.getPaddingRight(), 0);
+            return insets;
+        });
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer), (v, insets) -> {
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -284,7 +307,7 @@ public class MainActivity extends AppCompatActivity {
             if (isRail) {
                 bottomNavContainer.setPadding(
                         sys.left,
-                        bottomNavBaseTop + sys.top,
+                        bottomNavBaseTop,
                         bottomNavContainer.getPaddingRight(),
                         bottomNavBaseBottom + sys.bottom);
                 fragmentContainer.setPadding(0, 0, sys.right, Math.max(keyboardSpace, sys.bottom));
@@ -306,7 +329,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void renderRoute(PosAppViewModel.ScreenRoute route) {
-        if (route == null || route == PosAppViewModel.ScreenRoute.LOADING) return;
+        if (route == null || route == PosAppViewModel.ScreenRoute.LOADING) {
+            if (splashLoadingRoot != null) splashLoadingRoot.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (splashLoadingRoot != null) splashLoadingRoot.setVisibility(View.GONE);
         if (route == renderedRoute) return;
         renderedRoute = route;
 
@@ -344,11 +371,14 @@ public class MainActivity extends AppCompatActivity {
     private void renderHeaderMeta(StoreEntity store) {
         if (store != null) {
             tvTopStoreName.setText(store.storeName);
-            tvTopStoreAvatar.setText(extractInitials(store.storeName));
+            if (tvTopStoreAvatar != null) {
+                tvTopStoreAvatar.setText(extractInitials(store.storeName));
+            }
         }
         UserEntity user = viewModel.getUserValue();
         if (user != null) {
-            tvTopUserRole.setText("Pemilik · " + user.fullName);
+            boolean isWide = bottomNavigation instanceof NavigationRailView;
+            tvTopUserRole.setText(isWide ? user.fullName : ("Pemilik · " + user.fullName));
         }
     }
 
@@ -378,7 +408,7 @@ public class MainActivity extends AppCompatActivity {
         boolean onKasir = viewModel.getSelectedTab().getValue() == AppTab.KASIR;
         boolean hasItems = !viewModel.getCartValue().isEmpty();
         if (btnTopScanBarcode != null) {
-            btnTopScanBarcode.setVisibility(onKasir ? View.VISIBLE : View.GONE);
+            btnTopScanBarcode.setVisibility(View.GONE);
         }
         btnTopResetCart.setVisibility(onKasir && hasItems ? View.VISIBLE : View.GONE);
         if (btnTopLogout != null) {

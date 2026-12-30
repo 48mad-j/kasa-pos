@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kartu Riwayat Transaksi Dokan: Nomor Struk + Badge Status + Badge Metode (Merah Lembut untuk Kasbon) -->
+<!-- Kartu Riwayat Transaksi KASA: Nomor Struk + Badge Status + Badge Metode -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/Widget.Dokan.Card"
     android:layout_width="match_parent"

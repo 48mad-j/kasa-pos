@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Grafik batang 4 minggu berwarna Forest Green (#124E36) pada layar Laporan Laba/Rugi (#26).
+ * Grafik batang 4 minggu dengan aksen KASA pada layar Laporan Laba/Rugi.
  */
 public class WeeklyBarChartView extends View {
     private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

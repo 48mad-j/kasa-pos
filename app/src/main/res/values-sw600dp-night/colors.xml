@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tablet (>= 600dp) always uses KASA Tabetei Light Mode even when system dark mode is enabled -->
+    <color name="kasa_accent">#E63A00</color>
+    <color name="dokan_surface">#FAF8F5</color>
+    <color name="dokan_panel">#FFFFFF</color>
+    <color name="dokan_panel_soft">#F3EFEA</color>
+    <color name="dokan_border">#E4DFDA</color>
+    <color name="dokan_primary">#C83200</color>
+    <color name="dokan_primary_pressed">#A62900</color>
+    <color name="dokan_primary_soft">#FFE6D5</color>
+    <color name="dokan_primary_soft_border">#F2C7AC</color>
+    <color name="dokan_primary_on_soft">#B02C00</color>
+    <color name="dokan_on_primary">#FFFFFF</color>
+    <color name="dokan_text">#242321</color>
+    <color name="dokan_muted">#69645E</color>
+    <color name="dokan_muted_on_soft">#57524D</color>
+    <color name="dokan_danger">#B91C1C</color>
+    <color name="dokan_danger_on_bg">#991B1B</color>
+    <color name="dokan_danger_bg">#FEF2F2</color>
+    <color name="dokan_success">#166534</color>
+    <color name="dokan_success_bg">#ECFDF3</color>
+    <color name="dokan_warning">#92400E</color>
+    <color name="dokan_warning_bg">#FFF6E6</color>
+
+    <color name="dokan_pastel_amber_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_amber_fg">@color/dokan_primary_on_soft</color>
+    <color name="dokan_pastel_mint_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_mint_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_peach_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_peach_fg">@color/dokan_primary_on_soft</color>
+    <color name="dokan_pastel_teal_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_teal_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_sky_bg">@color/dokan_primary_soft</color>
+    <color name="dokan_pastel_sky_fg">@color/dokan_primary_on_soft</color>
+    <color name="dokan_pastel_lavender_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_lavender_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_olive_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_olive_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_slate_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_slate_fg">@color/dokan_muted_on_soft</color>
+
+    <color name="dokan_scrim">#991E1B18</color>
+    <color name="dokan_scanner_bg">#1A1715</color>
+    <color name="dokan_scanner_surface">#26221F</color>
+    <color name="dokan_scanner_border">#4A433D</color>
+    <color name="dokan_scanner_text">#FAF8F5</color>
+    <color name="dokan_scanner_accent">#FF8A54</color>
+</resources>

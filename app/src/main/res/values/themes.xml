@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema Material 3 Dokan (Warm Flat Retail UI: Light & Official Dark Mode) -->
+    <!-- KASA POS Tabetei Warm Flat Material 3 Theme (Light & Warm Dark) -->
     <style name="Theme.NataPos" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/dokan_primary</item>
         <item name="colorOnPrimary">@color/dokan_on_primary</item>
         <item name="colorPrimaryContainer">@color/dokan_primary_soft</item>
-        <item name="colorOnPrimaryContainer">@color/dokan_primary</item>
+        <item name="colorOnPrimaryContainer">@color/dokan_primary_on_soft</item>
         <item name="colorSecondary">@color/dokan_primary</item>
         <item name="colorOnSecondary">@color/dokan_on_primary</item>
         <item name="colorSecondaryContainer">@color/dokan_panel_soft</item>
         <item name="colorOnSecondaryContainer">@color/dokan_text</item>
+        <item name="colorControlActivated">@color/kasa_accent</item>
+        <item name="android:windowBackground">@color/dokan_surface</item>
         <item name="android:colorBackground">@color/dokan_surface</item>
         <item name="colorSurface">@color/dokan_panel</item>
         <item name="colorSurfaceContainer">@color/dokan_panel</item>
@@ -24,14 +26,39 @@
         <item name="colorOnError">@color/dokan_on_primary</item>
         <item name="android:fontFamily">@font/open_sans</item>
         <item name="fontFamily">@font/open_sans</item>
-        <item name="android:statusBarColor">@color/dokan_surface</item>
+        <item name="android:statusBarColor">@color/dokan_panel</item>
         <item name="android:navigationBarColor">@color/dokan_panel</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Kasa.MaterialAlertDialog</item>
         <item name="bottomSheetDialogTheme">@style/Theme.Dokan.BottomSheetDialog</item>
         <item name="textInputStyle">@style/Widget.Dokan.TextInputLayout</item>
+        <item name="elevationOverlayEnabled">false</item>
     </style>
 
-    <!-- BottomSheet Dokan sudut atas 20dp -->
+    <style name="ThemeOverlay.Kasa.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/dokan_panel</item>
+        <item name="colorSurfaceContainerHigh">@color/dokan_panel</item>
+        <item name="colorPrimary">@color/dokan_primary</item>
+        <item name="colorOnSurface">@color/dokan_text</item>
+        <item name="colorOnSurfaceVariant">@color/dokan_muted</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Kasa.Dialog.Button.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Kasa.Dialog.Button.Neutral</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Kasa.Dialog.Button.Neutral</item>
+    </style>
+
+    <style name="Widget.Kasa.Dialog.Button.Positive" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/dokan_primary</item>
+        <item name="android:fontFamily">@font/open_sans_bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Widget.Kasa.Dialog.Button.Neutral" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/dokan_muted</item>
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
     <style name="Theme.Dokan.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.Dokan.BottomSheet</item>
     </style>
@@ -45,9 +72,8 @@
 
     <style name="Widget.Kasa.BottomSheet" parent="Widget.Dokan.BottomSheet" />
 
-    <!-- TextInputLayout Dokan (10dp radius, fill lembut, garis tepi 1dp) -->
     <style name="Widget.Dokan.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">
-        <item name="boxBackgroundColor">@color/dokan_panel_soft</item>
+        <item name="boxBackgroundColor">@color/dokan_panel</item>
         <item name="boxStrokeColor">@color/selector_input_stroke</item>
         <item name="boxStrokeWidth">1dp</item>
         <item name="boxStrokeWidthFocused">1.5dp</item>
@@ -56,12 +82,11 @@
         <item name="boxCornerRadiusBottomStart">@dimen/radius_input</item>
         <item name="boxCornerRadiusBottomEnd">@dimen/radius_input</item>
         <item name="hintTextColor">@color/dokan_primary</item>
-        <item name="android:textColorHint">@color/dokan_muted_on_soft</item>
+        <item name="android:textColorHint">@color/dokan_muted</item>
     </style>
 
     <style name="Widget.Kasa.TextInputLayout" parent="Widget.Dokan.TextInputLayout" />
 
-    <!-- Chip Filter & Shortcut Dokan (pill/10dp, 48dp touch target) -->
     <style name="Widget.Dokan.Chip.Filter" parent="Widget.Material3.Chip.Filter">
         <item name="chipBackgroundColor">@color/selector_chip_kasa_bg</item>
         <item name="android:textColor">@color/selector_chip_kasa_text</item>
@@ -91,7 +116,6 @@
 
     <style name="Widget.Kasa.Chip.Shortcut" parent="Widget.Dokan.Chip.Shortcut" />
 
-    <!-- Kartu Flat Dokan (radius 12dp, border 1dp, zero drop shadow) -->
     <style name="Widget.Dokan.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/dokan_panel</item>
         <item name="cardCornerRadius">@dimen/radius_card</item>
@@ -109,7 +133,6 @@
     <style name="Widget.Kasa.Card.DarkHero" parent="Widget.Dokan.Card.Soft" />
     <style name="Widget.Kasa.Card.Soft" parent="Widget.Dokan.Card.Soft" />
 
-    <!-- Tombol Primer Dokan (Terakota #9E3A2B di Light, Coral #FFB4A3 di Dark, 10dp radius) -->
     <style name="Widget.Dokan.Button.Primary" parent="Widget.Material3.Button">
         <item name="android:minHeight">@dimen/button_primary_height</item>
         <item name="backgroundTint">@color/dokan_primary</item>
@@ -121,11 +144,10 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <!-- Tombol Tonal Lembut Dokan -->
     <style name="Widget.Dokan.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
         <item name="android:minHeight">@dimen/touch_target_min</item>
         <item name="backgroundTint">@color/dokan_primary_soft</item>
-        <item name="android:textColor">@color/dokan_primary</item>
+        <item name="android:textColor">@color/dokan_primary_on_soft</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:fontFamily">@font/open_sans_semibold</item>
         <item name="android:textSize">13sp</item>
@@ -133,7 +155,6 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <!-- Tombol Outlined Dokan -->
     <style name="Widget.Dokan.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minHeight">@dimen/touch_target_min</item>
         <item name="android:textColor">@color/dokan_text</item>
@@ -147,7 +168,6 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <!-- Tombol Bahaya Dokan -->
     <style name="Widget.Dokan.Button.Danger" parent="Widget.Material3.Button">
         <item name="android:minHeight">@dimen/button_primary_height</item>
         <item name="backgroundTint">@color/dokan_danger</item>
@@ -183,7 +203,6 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <!-- Tombol Segmented Tab (radius 8dp di dalam track 10dp) -->
     <style name="Widget.Dokan.Button.Segmented" parent="Widget.Material3.Button.TextButton">
         <item name="android:minHeight">44dp</item>
         <item name="android:insetTop">0dp</item>
@@ -194,7 +213,6 @@
         <item name="cornerRadius">8dp</item>
     </style>
 
-    <!-- Tombol Keypad PIN Datar Dokan (border 1dp, radius 12dp, min 64dp) -->
     <style name="Widget.Dokan.PinKeyFlat" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:layout_width">@dimen/pin_key_size</item>
         <item name="android:layout_height">@dimen/pin_key_size</item>
@@ -216,12 +234,10 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <!-- Indikator Bottom Navigation Dokan -->
     <style name="Widget.Dokan.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/dokan_primary_soft</item>
     </style>
 
-    <!-- Alias gaya legacy untuk kompatibilitas 100% seluruh layout -->
     <style name="Widget.Kasa.Button.Forest" parent="Widget.Dokan.Button.Primary" />
     <style name="Widget.Kasa.Button.Amber" parent="Widget.Dokan.Button.Primary" />
     <style name="Widget.Kasa.Button.Terracotta" parent="Widget.Dokan.Button.Primary" />

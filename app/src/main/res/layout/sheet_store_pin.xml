@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 5 (#20): Akun Toko & Ubah PIN Master Dokan -->
+<!-- Identitas Toko & Aset KASA -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/dokan_surface">
@@ -104,7 +105,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Kode Perangkat (mis. D1)">
+                    android:hint="Kode Nota Perangkat (mis. D1)"
+                    app:helperText="Dipakai sebagai awalan nomor struk"
+                    app:helperTextTextColor="@color/dokan_muted">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etStoreDeviceCode"

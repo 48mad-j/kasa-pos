@@ -78,19 +78,19 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Modul 5 (#19-#31): Hub Profil Master Dashboard Dokan (3 KPI + Grid Launcher 3 Kolom + Sub-Halaman).
+ * Hub Profil & Pengaturan KASA (3 KPI + Grid Launcher 3 Kolom + Sub-Halaman).
  * Tablet/Lebar (>= 600dp) menampilkan Master-Detail 2 panel; ponsel membuka sub-halaman penuh.
  */
 public class ProfilFragment extends Fragment {
     private enum OwnerPanel {
-        PROFIT_LOSS("Laporan laba/rugi akrual"),
-        STORE_PIN("Identitas toko & aset"),
+        PROFIT_LOSS("Laporan Laba & Rugi"),
+        STORE_PIN("Identitas Toko & Aset"),
         SECURITY_LOCK("Keamanan, PIN & Sidik Jari"),
-        AUDIT_LOGS("Log aktivitas stok & harga (BR-02)"),
-        RECEIPT_TEMPLATE("Template struk (58mm / 80mm)"),
-        BLUETOOTH("Scanner & printer Bluetooth"),
-        BACKUP_PLAN("Backup lokal JSON & paket"),
-        DIAGNOSTICS("Log error & diagnostik");
+        AUDIT_LOGS("Riwayat Aktivitas Stok & Harga"),
+        RECEIPT_TEMPLATE("Template Struk (58mm / 80mm)"),
+        BLUETOOTH("Scanner & Printer Bluetooth"),
+        BACKUP_PLAN("Cadangan Data & Paket"),
+        DIAGNOSTICS("Log Gangguan Aplikasi");
 
         final String title;
         OwnerPanel(String title) { this.title = title; }
@@ -121,6 +121,8 @@ public class ProfilFragment extends Fragment {
     private TextView tvMenuPrinterSub;
     private TextView tvMenuDiagSub;
     private MaterialButton btnProfilLogout;
+    @Nullable private View panelThemeButtons;
+    @Nullable private TextView tvTabletThemeNotice;
     @Nullable private MaterialButton btnThemeLight;
     @Nullable private MaterialButton btnThemeDark;
     @Nullable private MaterialButton btnThemeSystem;
@@ -189,6 +191,8 @@ public class ProfilFragment extends Fragment {
         tvMenuPrinterSub = view.findViewById(R.id.tvMenuPrinterSub);
         tvMenuDiagSub = view.findViewById(R.id.tvMenuDiagSub);
         btnProfilLogout = view.findViewById(R.id.btnProfilLogout);
+        panelThemeButtons = view.findViewById(R.id.panelThemeButtons);
+        tvTabletThemeNotice = view.findViewById(R.id.tvTabletThemeNotice);
         btnThemeLight = view.findViewById(R.id.btnThemeLight);
         btnThemeDark = view.findViewById(R.id.btnThemeDark);
         btnThemeSystem = view.findViewById(R.id.btnThemeSystem);
@@ -245,16 +249,25 @@ public class ProfilFragment extends Fragment {
         };
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), phoneBackCallback);
 
-        if (btnThemeLight != null) {
-            btnThemeLight.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_NO));
+        boolean tabletLightOnly = MainActivity.isTabletDevice(requireContext());
+        if (panelThemeButtons != null) {
+            panelThemeButtons.setVisibility(tabletLightOnly ? View.GONE : View.VISIBLE);
         }
-        if (btnThemeDark != null) {
-            btnThemeDark.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_YES));
+        if (tvTabletThemeNotice != null) {
+            tvTabletThemeNotice.setVisibility(tabletLightOnly ? View.VISIBLE : View.GONE);
         }
-        if (btnThemeSystem != null) {
-            btnThemeSystem.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+        if (!tabletLightOnly) {
+            if (btnThemeLight != null) {
+                btnThemeLight.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_NO));
+            }
+            if (btnThemeDark != null) {
+                btnThemeDark.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_YES));
+            }
+            if (btnThemeSystem != null) {
+                btnThemeSystem.setOnClickListener(v -> applyThemeMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+            }
+            renderThemeModeToggle();
         }
-        renderThemeModeToggle();
 
         btnTextNormal.setOnClickListener(v -> applyTextScale(false));
         btnTextLarge.setOnClickListener(v -> applyTextScale(true));
@@ -885,11 +898,11 @@ public class ProfilFragment extends Fragment {
                         card.setTextColor(requireContext().getColor(R.color.dokan_text));
                         card.setTextSize(12f);
                         String deltaStr = l.stockDelta != 0
-                                ? (" · Delta " + (l.stockDelta > 0 ? "+" : "") + l.stockDelta)
+                                ? (" · Perubahan stok " + (l.stockDelta > 0 ? "+" : "") + l.stockDelta)
                                 : "";
-                        card.setText("[" + l.actionType + "] "
+                        card.setText(formatAuditActionLabel(l.actionType) + " · "
                                 + ReceiptFormatter.formatReceiptTimestamp(l.createdAt)
-                                + " · " + l.actorRole + deltaStr + "\n" + l.note);
+                                + deltaStr + "\n" + l.note);
                         timeline.addView(card);
                     }
                 });
@@ -1174,7 +1187,7 @@ public class ProfilFragment extends Fragment {
         v.post(loadPrinterState[0]);
     }
 
-    /** Panel 7: Backup Lokal JSON (DB v3), Paket Free/Pro, & Reset Toko. */
+    /** Panel 7: Backup Lokal JSON (DB v4), Paket Free/Pro, & Reset Toko. */
     private void bindBackupAndPlanView(@NonNull View v) {
         StoreEntity store = viewModel.getStoreValue();
         if (store == null) return;
@@ -1213,11 +1226,11 @@ public class ProfilFragment extends Fragment {
 
         int errCount = KasaDiagnosticsLog.errorCount();
         if (errCount == 0) {
-            tvBanner.setText("Sistem Sehat · SQLite WAL + FTS4 Aktif · 0 Error");
+            tvBanner.setText("Aplikasi berjalan normal · 0 gangguan");
             tvBanner.setBackgroundResource(R.drawable.bg_badge_success);
             tvBanner.setTextColor(requireContext().getColor(R.color.dokan_success));
         } else {
-            tvBanner.setText("Perhatian: " + errCount + " error tercatat pada sesi ini");
+            tvBanner.setText("Perhatian: " + errCount + " gangguan tercatat pada sesi ini");
             tvBanner.setBackgroundResource(R.drawable.bg_badge_danger);
             tvBanner.setTextColor(requireContext().getColor(R.color.dokan_danger_on_bg));
         }
@@ -1380,6 +1393,8 @@ public class ProfilFragment extends Fragment {
 
         EditText etPin = new EditText(requireContext());
         etPin.setHint("Konfirmasi PIN (4 digit)");
+        etPin.setTextColor(requireContext().getColor(R.color.dokan_text));
+        etPin.setHintTextColor(requireContext().getColor(R.color.dokan_muted));
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         etPin.setPadding(pad, pad, pad, pad);
@@ -1390,7 +1405,7 @@ public class ProfilFragment extends Fragment {
                         + "\nProduk: " + summary.productCount
                         + " · Transaksi: " + summary.transactionCount
                         + " · Kasbon: " + summary.kasbonCount
-                        + "\n\nSeluruh data lokal saat ini akan ditimpa dalam 1 transaksi ACID. Masukkan PIN 4 digit:")
+                        + "\n\nSeluruh data di HP ini akan diganti dengan isi file cadangan. Masukkan PIN 4 digit:")
                 .setView(etPin)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton("Restore Sekarang", (d, w) -> {
@@ -1429,13 +1444,15 @@ public class ProfilFragment extends Fragment {
 
         EditText etPin = new EditText(requireContext());
         etPin.setHint("Masukkan PIN (4 digit)");
+        etPin.setTextColor(requireContext().getColor(R.color.dokan_text));
+        etPin.setHintTextColor(requireContext().getColor(R.color.dokan_muted));
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         etPin.setPadding(pad, pad, pad, pad);
 
         Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Konfirmasi Reset Data Toko Lokal")
-                .setMessage("PERINGATAN: Seluruh produk, transaksi, kasbon, dan akun akan dihapus permanen dalam 1 transaksi ACID. Masukkan PIN 4 digit:")
+                .setMessage("PERINGATAN: Seluruh produk, transaksi, kasbon, dan pengaturan toko akan dihapus permanen. Masukkan PIN 4 digit:")
                 .setView(etPin)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton("Reset Permanen", (d, w) -> {
@@ -1485,6 +1502,16 @@ public class ProfilFragment extends Fragment {
         }
         activeDialog = null;
         activeMediaStatusLabel = null;
+    }
+
+    @NonNull
+    private static String formatAuditActionLabel(@Nullable String actionType) {
+        if (PosConstants.StockActionType.SALE.equals(actionType)) return "Penjualan";
+        if (PosConstants.StockActionType.RESTOCK.equals(actionType)) return "Stok Masuk";
+        if (PosConstants.StockActionType.PRICE_UPDATE.equals(actionType)) return "Ubah Harga";
+        if (PosConstants.StockActionType.RETUR.equals(actionType)) return "Retur Barang";
+        if (PosConstants.StockActionType.VOID_RESTORE.equals(actionType)) return "Batal Transaksi";
+        return actionType != null ? actionType : "Aktivitas";
     }
 
     @NonNull

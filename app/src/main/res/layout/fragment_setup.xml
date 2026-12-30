@@ -22,19 +22,21 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <FrameLayout
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/bg_dokan_thumb_rounded">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:letterSpacing="-0.03"
+                android:text="@string/brand_wordmark"
+                android:textColor="@color/kasa_accent"
+                android:textSize="22sp"
+                android:textStyle="bold|italic" />
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_shopping_bag"
-                    app:tint="@color/dokan_primary" />
-            </FrameLayout>
+            <View
+                android:layout_width="1dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="10dp"
+                android:background="@color/dokan_border" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -52,14 +54,14 @@
                     android:maxLines="1"
                     android:text="Atur toko baru"
                     android:textColor="@color/dokan_text"
-                    android:textSize="18sp" />
+                    android:textSize="17sp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="100% offline · 1 pemilik · SQLite lokal v3"
+                    android:text="Bisa dipakai tanpa internet · Data tersimpan di HP"
                     android:textColor="@color/dokan_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -341,14 +343,14 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checked="true"
-                            android:text="Plan Free (100% Lokal)" />
+                            android:text="Gratis (Offline di HP)" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipPlanPro"
                             style="@style/Widget.Dokan.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Plan Pro (Outbox Sync)" />
+                            android:text="Pro (Siap Sinkronisasi)" />
                     </com.google.android.material.chip.ChipGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

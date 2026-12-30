@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 5 (#23): Template Struk 58mm / 80mm dengan Live Preview Bergerigi Dokan -->
+<!-- Template Struk 58mm / 80mm dengan Live Preview Bergerigi KASA -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

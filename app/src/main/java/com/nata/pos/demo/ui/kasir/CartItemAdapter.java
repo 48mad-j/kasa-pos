@@ -3,6 +3,7 @@ package com.nata.pos.demo.ui.kasir;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -14,11 +15,17 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.nata.pos.core.domain.CartItem;
 import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.common.StoreMediaHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Adapter baris item keranjang dengan stepper 44dp dan editor diskon inline tanpa popup. */
+/**
+ * Adapter baris item keranjang KASA POS:
+ * foto opsional, keterangan konversi dus/harga satuan ("2 × Rp18.000"), stepper jingga muda,
+ * dan editor diskon per-item inline.
+ */
 public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
     public interface Listener {
         void onQtyChange(@NonNull CartItem item, int nextQty);
@@ -59,12 +66,34 @@ public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
     @Override
     public void onBindViewHolder(@NonNull VH holder, int position) {
         CartItem item = items.get(position);
-        holder.tvName.setText(item.product.name + " (" + item.unit.unitName + ")");
-        String meta = CurrencyFormatter.formatRupiah(item.unit.unitPrice) + " / " + item.unit.unitName;
-        if (item.itemDiscount > 0L) {
-            meta += " · Diskon -" + CurrencyFormatter.formatRupiah(item.itemDiscount);
+        holder.tvName.setText(item.product.name);
+
+        if (item.product.photoPath != null && !item.product.photoPath.trim().isEmpty()) {
+            holder.ivThumb.setVisibility(View.VISIBLE);
+            StoreMediaHelper.bindProductPhotoAsync(holder.ivThumb, item.product.photoPath, 140, loaded -> {
+                if (!loaded) holder.ivThumb.setVisibility(View.GONE);
+            });
+        } else {
+            holder.ivThumb.setTag(null);
+            holder.ivThumb.setImageDrawable(null);
+            holder.ivThumb.setVisibility(View.GONE);
         }
-        holder.tvUnitPrice.setText(meta);
+
+        StringBuilder meta = new StringBuilder();
+        if (item.unit.conversionQty > 1) {
+            meta.append(item.unit.unitName)
+                    .append(" isi ")
+                    .append(item.unit.conversionQty)
+                    .append(' ')
+                    .append(item.product.baseUnit.toLowerCase(Locale.ROOT));
+        } else {
+            meta.append(item.unit.unitName);
+        }
+        meta.append(" · ").append(item.qty).append(" × ").append(CurrencyFormatter.formatRupiah(item.unit.unitPrice));
+        if (item.itemDiscount > 0L) {
+            meta.append(" · Diskon -").append(CurrencyFormatter.formatRupiah(item.itemDiscount));
+        }
+        holder.tvUnitPrice.setText(meta.toString());
         holder.tvSubtotal.setText(CurrencyFormatter.formatRupiah(item.getLineSubtotal()));
         holder.tvQty.setText(String.valueOf(item.qty));
 
@@ -120,12 +149,13 @@ public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
     }
 
     static final class VH extends RecyclerView.ViewHolder {
+        final ImageView ivThumb;
         final TextView tvName;
         final TextView tvUnitPrice;
         final TextView tvSubtotal;
         final TextView tvQty;
-        final MaterialButton btnMinus;
-        final MaterialButton btnPlus;
+        final TextView btnMinus;
+        final TextView btnPlus;
         final MaterialButton btnDiscount;
         final View panelDiscount;
         final TextInputEditText etDiscount;
@@ -133,6 +163,7 @@ public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
 
         VH(@NonNull View itemView) {
             super(itemView);
+            ivThumb = itemView.findViewById(R.id.ivCartThumb);
             tvName = itemView.findViewById(R.id.tvCartItemName);
             tvUnitPrice = itemView.findViewById(R.id.tvCartItemUnitPrice);
             tvSubtotal = itemView.findViewById(R.id.tvCartItemSubtotal);

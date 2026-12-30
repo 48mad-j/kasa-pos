@@ -98,6 +98,8 @@ public class InventoryRepository {
         public final int minStock;
         @Nullable public final String expiredDate;
         @NonNull public final List<ProductUnitDraft> extraUnits;
+        @Nullable public final String photoPath;
+        public final boolean updatePhoto;
 
         public SaveProductInput(
                 @NonNull String storeId,
@@ -114,6 +116,47 @@ public class InventoryRepository {
                 int minStock,
                 @Nullable String expiredDate,
                 @Nullable List<ProductUnitDraft> extraUnits) {
+            this(storeId, actorUserId, actorRole, productId, name, barcode, category, baseUnit,
+                    costPrice, sellPrice, stockQty, minStock, expiredDate, extraUnits, null, false);
+        }
+
+        public SaveProductInput(
+                @NonNull String storeId,
+                @NonNull String actorUserId,
+                @NonNull String actorRole,
+                @Nullable String productId,
+                @NonNull String name,
+                @Nullable String barcode,
+                @NonNull String category,
+                @NonNull String baseUnit,
+                long costPrice,
+                long sellPrice,
+                int stockQty,
+                int minStock,
+                @Nullable String expiredDate,
+                @Nullable List<ProductUnitDraft> extraUnits,
+                @Nullable String photoPath) {
+            this(storeId, actorUserId, actorRole, productId, name, barcode, category, baseUnit,
+                    costPrice, sellPrice, stockQty, minStock, expiredDate, extraUnits, photoPath, true);
+        }
+
+        private SaveProductInput(
+                @NonNull String storeId,
+                @NonNull String actorUserId,
+                @NonNull String actorRole,
+                @Nullable String productId,
+                @NonNull String name,
+                @Nullable String barcode,
+                @NonNull String category,
+                @NonNull String baseUnit,
+                long costPrice,
+                long sellPrice,
+                int stockQty,
+                int minStock,
+                @Nullable String expiredDate,
+                @Nullable List<ProductUnitDraft> extraUnits,
+                @Nullable String photoPath,
+                boolean updatePhoto) {
             this.storeId = storeId;
             this.actorUserId = actorUserId;
             this.actorRole = actorRole;
@@ -128,6 +171,8 @@ public class InventoryRepository {
             this.minStock = minStock;
             this.expiredDate = expiredDate;
             this.extraUnits = extraUnits == null ? Collections.emptyList() : extraUnits;
+            this.photoPath = photoPath;
+            this.updatePhoto = updatePhoto;
         }
     }
 
@@ -180,6 +225,8 @@ public class InventoryRepository {
                 ? null : input.barcode.trim();
         String cleanExpired = (input.expiredDate == null || input.expiredDate.trim().isEmpty())
                 ? null : input.expiredDate.trim();
+        String cleanPhotoPath = (input.photoPath == null || input.photoPath.trim().isEmpty())
+                ? null : input.photoPath.trim();
 
         if (cleanName.length() < 2) {
             throw new PosValidationException("Nama barang minimal 2 karakter.");
@@ -256,6 +303,7 @@ public class InventoryRepository {
                 entity.stockQty = input.stockQty;
                 entity.minStock = input.minStock;
                 entity.expiredDate = cleanExpired;
+                entity.photoPath = cleanPhotoPath;
                 entity.syncStatus = syncStatus;
                 entity.updatedAt = nowIso;
                 db.productDao().insertProduct(entity);
@@ -296,6 +344,9 @@ public class InventoryRepository {
             existing.stockQty = input.stockQty;
             existing.minStock = input.minStock;
             existing.expiredDate = cleanExpired;
+            if (input.updatePhoto) {
+                existing.photoPath = cleanPhotoPath;
+            }
             existing.syncStatus = syncStatus;
             existing.updatedAt = nowIso;
             db.productDao().updateProduct(existing);

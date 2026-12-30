@@ -26,7 +26,7 @@ import com.nata.pos.demo.ui.common.KasaUiHelper;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Adapter kartu Buku Kasbon pola Baki Ledger Dokan: avatar inisial bulat & piutang merah lembut. */
+/** Adapter kartu Buku Kasbon KASA: avatar inisial bulat & piutang merah lembut. */
 public class KasbonAdapter extends RecyclerView.Adapter<KasbonAdapter.VH> {
     public interface Listener {
         void onPayInstallment(@NonNull TransactionRepository.KasbonWithDetails kasbon);
@@ -110,8 +110,12 @@ public class KasbonAdapter extends RecyclerView.Adapter<KasbonAdapter.VH> {
         holder.progressRepay.setProgressTintList(ColorStateList.valueOf(progressColor));
         holder.progressRepay.setProgress(pct);
 
+        boolean isSelected = selectedKasbonId != null && selectedKasbonId.equals(k.record.kasbonId);
+        int secondaryTextColor = ctx.getColor(isSelected ? R.color.dokan_muted_on_soft : R.color.dokan_muted);
+        holder.tvMeta.setTextColor(secondaryTextColor);
+        holder.tvTotals.setTextColor(secondaryTextColor);
+
         if (holder.itemView instanceof MaterialCardView) {
-            boolean isSelected = selectedKasbonId != null && selectedKasbonId.equals(k.record.kasbonId);
             MaterialCardView card = (MaterialCardView) holder.itemView;
             card.setCardBackgroundColor(ctx.getColor(
                     isSelected ? R.color.dokan_primary_soft : R.color.dokan_panel));
