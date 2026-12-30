@@ -223,44 +223,13 @@
         android:paddingBottom="8dp"
         android:visibility="gone">
 
-        <LinearLayout
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/open_sans_semibold"
-                android:text="Sering dibeli"
-                android:textColor="@color/dokan_muted"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnKasirModeTunai"
-                style="@style/Widget.Dokan.Button.Segmented"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:minHeight="36dp"
-                android:paddingHorizontal="10dp"
-                android:text="Tunai"
-                android:textSize="11sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnKasirModeKasbon"
-                style="@style/Widget.Dokan.Button.Segmented"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="4dp"
-                android:minWidth="0dp"
-                android:minHeight="36dp"
-                android:paddingHorizontal="10dp"
-                android:text="Kasbon"
-                android:textSize="11sp" />
-        </LinearLayout>
+            android:fontFamily="@font/open_sans_semibold"
+            android:text="Sering dibeli"
+            android:textColor="@color/dokan_muted"
+            android:textSize="12sp" />
 
         <HorizontalScrollView
             android:layout_width="match_parent"

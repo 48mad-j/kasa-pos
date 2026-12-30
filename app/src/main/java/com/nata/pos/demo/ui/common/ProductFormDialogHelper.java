@@ -120,6 +120,18 @@ public final class ProductFormDialogHelper {
         return new BulkQuarterSpec(costPerQuarter, sellPerQuarter, sellPerHalf, safeSell, stockQuarters, 8);
     }
 
+    /** Memvalidasi input angka non-negatif agar tidak overflow saat dikonversi ke {@code int}. */
+    public static int parseBoundedNonNegativeInt(@NonNull String raw, @NonNull String fieldLabel) {
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return 0;
+        Long val = CurrencyFormatter.parseRupiah(trimmed);
+        if (val == null || val < 0L || val > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    fieldLabel + " harus berupa bilangan bulat antara 0 sampai " + Integer.MAX_VALUE + ".");
+        }
+        return val.intValue();
+    }
+
     private static long roundUpToStep(long value, long step) {
         if (value <= 0L || step <= 1L) return Math.max(0L, value);
         long rem = value % step;
@@ -218,6 +230,7 @@ public final class ProductFormDialogHelper {
         final String[] existingPhotoPath = {existing != null ? existing.product.photoPath : null};
         final Uri[] pendingPickedPhotoUri = {null};
         final boolean[] photoRemoved = {false};
+        final Dialog[] activeChildDialog = {null};
         final AtomicLong photoPreviewSeq = new AtomicLong(0L);
         final int previewPx = Math.max(152, Math.round(76f * ctx.getResources().getDisplayMetrics().density * 2f));
 
@@ -233,6 +246,9 @@ public final class ProductFormDialogHelper {
         };
 
         View.OnClickListener openDatePicker = v -> {
+            if (activeChildDialog[0] != null && activeChildDialog[0].isShowing()) {
+                activeChildDialog[0].dismiss();
+            }
             LocalDate initial = LocalDate.now();
             if (selectedExpiryIso[0] != null && !selectedExpiryIso[0].trim().isEmpty()) {
                 try {
@@ -250,6 +266,10 @@ public final class ProductFormDialogHelper {
                     initial.getYear(),
                     initial.getMonthValue() - 1,
                     initial.getDayOfMonth());
+            picker.setOnDismissListener(d -> {
+                if (activeChildDialog[0] == picker) activeChildDialog[0] = null;
+            });
+            activeChildDialog[0] = picker;
             picker.show();
         };
         etExpiry.setOnClickListener(openDatePicker);
@@ -351,28 +371,37 @@ public final class ProductFormDialogHelper {
                 btnBulkPreset.setVisibility(View.GONE);
             } else {
                 btnBulkPreset.setVisibility(View.VISIBLE);
-                btnBulkPreset.setOnClickListener(v -> showBulkQuarterPresetDialog(
-                        ctx,
-                        quickAddFromKasir ? 1 : 10,
-                        spec -> {
-                            etBaseUnit.setText("1/4 kg");
-                            etCost.setText(String.valueOf(spec.costPerQuarter));
-                            etSell.setText(String.valueOf(spec.sellPerQuarter));
-                            containerExtra.removeAllViews();
-                            extraRows.clear();
-                            addExtraUnitRow(ctx, containerExtra, extraRows, null,
-                                    "1/2 kg", "2", String.valueOf(spec.sellPerHalf));
-                            addExtraUnitRow(ctx, containerExtra, extraRows, null,
-                                    "Kg", "4", String.valueOf(spec.sellPerKg));
-                            int appliedStock = quickAddFromKasir
-                                    ? Math.max(1, spec.stockQuarters)
-                                    : spec.stockQuarters;
-                            etStock.setText(String.valueOf(appliedStock));
-                            etMinStock.setText(String.valueOf(spec.minStockQuarters));
-                            Toast.makeText(ctx,
-                                    "Satuan curah 1/4 kg, 1/2 kg, dan Kg diterapkan. Cek harga lalu simpan.",
-                                    Toast.LENGTH_LONG).show();
-                        }));
+                btnBulkPreset.setOnClickListener(v -> {
+                    if (activeChildDialog[0] != null && activeChildDialog[0].isShowing()) {
+                        activeChildDialog[0].dismiss();
+                    }
+                    Dialog child = showBulkQuarterPresetDialog(
+                            ctx,
+                            quickAddFromKasir ? 1 : 10,
+                            spec -> {
+                                etBaseUnit.setText("1/4 kg");
+                                etCost.setText(String.valueOf(spec.costPerQuarter));
+                                etSell.setText(String.valueOf(spec.sellPerQuarter));
+                                containerExtra.removeAllViews();
+                                extraRows.clear();
+                                addExtraUnitRow(ctx, containerExtra, extraRows, null,
+                                        "1/2 kg", "2", String.valueOf(spec.sellPerHalf));
+                                addExtraUnitRow(ctx, containerExtra, extraRows, null,
+                                        "Kg", "4", String.valueOf(spec.sellPerKg));
+                                int appliedStock = quickAddFromKasir
+                                        ? Math.max(1, spec.stockQuarters)
+                                        : spec.stockQuarters;
+                                etStock.setText(String.valueOf(appliedStock));
+                                etMinStock.setText(String.valueOf(spec.minStockQuarters));
+                                Toast.makeText(ctx,
+                                        "Satuan curah 1/4 kg, 1/2 kg, dan Kg diterapkan. Cek harga lalu simpan.",
+                                        Toast.LENGTH_LONG).show();
+                            });
+                    child.setOnDismissListener(d -> {
+                        if (activeChildDialog[0] == child) activeChildDialog[0] = null;
+                    });
+                    activeChildDialog[0] = child;
+                });
             }
         }
 
@@ -424,6 +453,10 @@ public final class ProductFormDialogHelper {
                 .setNegativeButton(R.string.action_cancel, null)
                 .create();
         dialog.setOnDismissListener(d -> {
+            if (activeChildDialog[0] != null && activeChildDialog[0].isShowing()) {
+                activeChildDialog[0].dismiss();
+            }
+            activeChildDialog[0] = null;
             photoBridge.clearPendingPhotoCallback();
             if (onDismiss != null) onDismiss.run();
         });
@@ -443,8 +476,9 @@ public final class ProductFormDialogHelper {
                     String convStr = row.etConv.getText().toString().trim();
                     String priceStr = row.etPrice.getText().toString().trim();
                     if (uName.isEmpty() && convStr.isEmpty() && priceStr.isEmpty()) continue;
+                    int convQty = parseBoundedNonNegativeInt(convStr, "Isi satuan " + (uName.isEmpty() ? "tambahan" : uName));
                     drafts.add(new InventoryRepository.ProductUnitDraft(
-                            row.unitId, uName, (int) parseRawLong(convStr), parseRawLong(priceStr)));
+                            row.unitId, uName, convQty, parseRawLong(priceStr)));
                 }
 
                 final String prodName = readText(etName);
@@ -453,8 +487,8 @@ public final class ProductFormDialogHelper {
                 final String prodBaseUnit = readText(etBaseUnit);
                 final long prodCost = parseLongOrZero(etCost);
                 final long prodSell = parseLongOrZero(etSell);
-                final int prodStock = (int) parseLongOrZero(etStock);
-                final int prodMinStock = (int) parseLongOrZero(etMinStock);
+                final int prodStock = parseBoundedNonNegativeInt(readText(etStock), "Jumlah stok");
+                final int prodMinStock = parseBoundedNonNegativeInt(readText(etMinStock), "Pengingat stok tipis");
                 final String prodExpiry = selectedExpiryIso[0];
                 final Uri pickedUriSnapshot = pendingPickedPhotoUri[0];
                 final String existingPathSnapshot = existingPhotoPath[0];
@@ -626,7 +660,8 @@ public final class ProductFormDialogHelper {
         void onApply(@NonNull BulkQuarterSpec spec);
     }
 
-    private static void showBulkQuarterPresetDialog(
+    @NonNull
+    private static Dialog showBulkQuarterPresetDialog(
             @NonNull Context ctx,
             int defaultStockKg,
             @NonNull BulkQuarterApplyCallback callback) {
@@ -684,6 +719,7 @@ public final class ProductFormDialogHelper {
                     presetDialog.dismiss();
                 }));
         presetDialog.show();
+        return presetDialog;
     }
 
     @NonNull

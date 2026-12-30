@@ -35,11 +35,13 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.entity.StoreEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
+import com.nata.pos.core.data.repository.PosValidationException;
 import com.nata.pos.core.service.LocalBackupService;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.auth.BiometricAuthHelper;
+import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 
 import java.io.InputStream;
 
@@ -315,13 +317,19 @@ public class SetupFragment extends Fragment {
                     Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
+                KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ASYNC,
+                        "Gagal menyimpan setup toko: " + e.getMessage(), true);
+                final String userMessage = (e instanceof PosValidationException
+                        && e.getMessage() != null && !e.getMessage().trim().isEmpty())
+                        ? e.getMessage()
+                        : "Gagal membuka atau menyimpan database lokal. Tutup aplikasi lalu coba lagi.";
                 mainHandler.post(() -> {
                     isBusy = false;
                     if (!isAdded() || getView() == null) return;
                     btnSubmit.setEnabled(true);
                     btnRestore.setEnabled(true);
                     btnSubmit.setText(R.string.setup_btn_finish);
-                    showError(e.getMessage());
+                    showError(userMessage);
                 });
             }
         });

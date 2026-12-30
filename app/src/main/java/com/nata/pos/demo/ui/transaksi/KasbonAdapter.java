@@ -86,9 +86,20 @@ public class KasbonAdapter extends RecyclerView.Adapter<KasbonAdapter.VH> {
                 : 100;
 
         long remaining = k.getRemainingDebt();
-        boolean isLunas = PosConstants.KasbonStatus.LUNAS.equals(k.record.status) || remaining == 0L;
+        boolean isVoid = PosConstants.KasbonStatus.VOID.equals(k.record.status)
+                || PosConstants.TransactionStatus.VOID.equals(k.transaction.status);
+        boolean isLunas = !isVoid && (PosConstants.KasbonStatus.LUNAS.equals(k.record.status) || remaining == 0L);
         int progressColor;
-        if (isLunas) {
+        if (isVoid) {
+            holder.tvStatus.setText("Void");
+            holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_danger);
+            holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
+            progressColor = ctx.getColor(R.color.dokan_muted);
+            holder.tvRemaining.setText("Dibatalkan");
+            holder.tvRemaining.setBackgroundResource(R.drawable.bg_dokan_input);
+            holder.tvRemaining.setTextColor(ctx.getColor(R.color.dokan_muted));
+            holder.btnPay.setVisibility(View.GONE);
+        } else if (isLunas) {
             holder.tvStatus.setText("Lunas");
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_success);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_success));

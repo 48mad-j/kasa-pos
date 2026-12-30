@@ -835,6 +835,15 @@ public class PosDatabaseAndRepositoriesTest {
                 legacyDb.execSQL(setupEl.getAsString());
             }
 
+            // Simulasikan kondisi perangkat nyata v3: partial unique index & FTS4 sudah terpasang lewat Callback.onCreate/onOpen
+            legacyDb.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode_active "
+                            + "ON products(store_id, barcode) "
+                            + "WHERE barcode IS NOT NULL AND is_archived = 0;");
+            legacyDb.execSQL(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts4("
+                            + "product_id, name, barcode, category, notindexed=product_id, tokenize=unicode61);");
+
             // Isi data riil v3 (tanpa kolom photo_path)
             legacyDb.execSQL(
                     "INSERT INTO stores VALUES('s1','Warung Maju','Jl. Melati','0812',NULL,NULL,'FREE',NULL,'WARUNG MAJU','Terima kasih',58,5,'D1','2026-01-01T00:00:00Z')");
@@ -857,6 +866,21 @@ public class PosDatabaseAndRepositoriesTest {
             assertEquals(24, loaded.stockQty);
             assertNull("Produk lama v3 wajib memiliki photo_path = null", loaded.photoPath);
 
+            // Pastikan partial unique index idx_products_barcode_active kembali aktif pasca migrasi
+            boolean hasPartialIndex = false;
+            try (android.database.Cursor idxCursor = migrated.getOpenHelper().getReadableDatabase()
+                    .query("PRAGMA index_list('products')")) {
+                int nameCol = idxCursor.getColumnIndex("name");
+                while (idxCursor.moveToNext()) {
+                    if (nameCol >= 0 && "idx_products_barcode_active".equals(idxCursor.getString(nameCol))) {
+                        hasPartialIndex = true;
+                        break;
+                    }
+                }
+            }
+            assertTrue("Partial unique index idx_products_barcode_active wajib dibuat ulang oleh Callback.onOpen()",
+                    hasPartialIndex);
+
             // FTS4 wajib langsung berfungsi pada data lama hasil migrasi
             List<ProductWithUnits> hits = migrated.productDao().searchProductsWithUnitsFts("s1", "minyak", 10);
             assertEquals(1, hits.size());
@@ -871,6 +895,17 @@ public class PosDatabaseAndRepositoriesTest {
                     loaded.expiredDate, null, "/data/local/product_media/minyak.jpg"));
             assertEquals("/data/local/product_media/minyak.jpg",
                     migrated.productDao().getProductById("p1").photoPath);
+
+            // Barcode duplikat aktif tetap ditolak pasca migrasi berkat idx_products_barcode_active
+            try {
+                migratedInv.saveProduct(new InventoryRepository.SaveProductInput(
+                        "s1", "u1", PosConstants.UserRole.MASTER, null,
+                        "Minyak Lain", "8991002101012", "Sembako", "Botol",
+                        15_000L, 18_000L, 10, 2, null, null));
+                fail("Barcode aktif duplikat pasca migrasi v3->v4 wajib ditolak");
+            } catch (PosValidationException expected) {
+                assertTrue(expected.getMessage().contains("sudah dipakai"));
+            }
         } finally {
             migrated.close();
             context.deleteDatabase(dbName);

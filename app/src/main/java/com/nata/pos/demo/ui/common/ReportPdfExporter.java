@@ -68,7 +68,9 @@ public final class ReportPdfExporter {
             int y = MARGIN + 12;
 
             // Header Laporan
-            canvas.drawText("LAPORAN LABA / RUGI AKRUAL: " + report.storeName.toUpperCase(Locale.ROOT), MARGIN, y, titlePaint);
+            String headerTitle = truncate(
+                    "LAPORAN LABA / RUGI AKRUAL: " + report.storeName.toUpperCase(Locale.ROOT), 48);
+            canvas.drawText(headerTitle, MARGIN, y, titlePaint);
             y += 18;
             canvas.drawText("Periode: " + report.periodLabel
                     + "   |   Selesai: " + report.completedCount

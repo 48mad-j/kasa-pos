@@ -53,7 +53,6 @@ import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.TransactionItemEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.local.model.ProductWithUnits;
 import com.nata.pos.core.data.repository.CheckoutRepository;
@@ -92,7 +91,6 @@ public class KasirFragment extends Fragment {
     private static final String PREF_KEY_VIEW_MODE_PREFIX = "kasir_view_mode_";
     private static final String STATE_SEARCH_QUERY = "state_kasir_search";
     private static final String STATE_CATEGORY = "state_kasir_category";
-    private static final String STATE_METHOD = "state_kasir_method";
     private static final String STATE_VIEW_MODE = "state_kasir_view_mode";
     private static final String STATE_SCANNER_SELECTED_KEY = "state_scanner_selected_key";
 
@@ -117,8 +115,6 @@ public class KasirFragment extends Fragment {
     private ImageButton btnViewModeGrid;
     private ImageButton btnViewModeScanner;
 
-    @Nullable private MaterialButton btnModeTunai;
-    @Nullable private MaterialButton btnModeKasbon;
     private View panelQuickRail;
     private LinearLayout containerQuickRail;
     private RecyclerView rvProducts;
@@ -151,6 +147,7 @@ public class KasirFragment extends Fragment {
     @Nullable private BottomSheetDialog activeReceiptSheet;
     @Nullable private Dialog activeQtyDialog;
     @Nullable private Dialog activeQuickAddDialog;
+    @Nullable private Dialog activeClearCartDialog;
     @Nullable private ProductFormDialogHelper.PhotoPickCallback pendingPhotoPickCallback;
     private final BarcodeSheet scanner = new BarcodeSheet(this);
     private final ActivityResultLauncher<String[]> pickProductPhotoLauncher =
@@ -190,7 +187,6 @@ public class KasirFragment extends Fragment {
 
     private CatalogViewMode viewMode = CatalogViewMode.LIST;
     private int currentGridSpan = 2;
-    private String defaultCheckoutMethod = PosConstants.PaymentMethod.TUNAI;
     private String currentSearchQuery = "";
     private String scannerQuery = "";
     @Nullable private String selectedScannerKey = null;
@@ -215,7 +211,6 @@ public class KasirFragment extends Fragment {
         if (savedInstanceState != null) {
             currentSearchQuery = savedInstanceState.getString(STATE_SEARCH_QUERY, "");
             selectedCategory = savedInstanceState.getString(STATE_CATEGORY, CATEGORY_ALL);
-            defaultCheckoutMethod = savedInstanceState.getString(STATE_METHOD, PosConstants.PaymentMethod.TUNAI);
             selectedScannerKey = savedInstanceState.getString(STATE_SCANNER_SELECTED_KEY, null);
             String savedMode = savedInstanceState.getString(STATE_VIEW_MODE, null);
             viewMode = parseViewMode(savedMode);
@@ -235,8 +230,6 @@ public class KasirFragment extends Fragment {
         btnViewModeGrid = view.findViewById(R.id.btnViewModeGrid);
         btnViewModeScanner = view.findViewById(R.id.btnViewModeScanner);
 
-        btnModeTunai = view.findViewById(R.id.btnKasirModeTunai);
-        btnModeKasbon = view.findViewById(R.id.btnKasirModeKasbon);
         panelQuickRail = view.findViewById(R.id.panelKasirQuickRail);
         containerQuickRail = view.findViewById(R.id.containerKasirQuickRail);
         rvProducts = view.findViewById(R.id.rvKasirProducts);
@@ -250,13 +243,6 @@ public class KasirFragment extends Fragment {
         panelEmpty = view.findViewById(R.id.panelKasirEmpty);
         tvEmpty = view.findViewById(R.id.tvKasirEmpty);
         btnEmptyAction = view.findViewById(R.id.btnKasirEmptyAction);
-
-        if (btnModeTunai != null) {
-            btnModeTunai.setOnClickListener(v -> setKasirQuickMode(PosConstants.PaymentMethod.TUNAI));
-        }
-        if (btnModeKasbon != null) {
-            btnModeKasbon.setOnClickListener(v -> setKasirQuickMode(PosConstants.PaymentMethod.KASBON));
-        }
 
         btnViewModeList.setOnClickListener(v -> setCatalogViewMode(CatalogViewMode.LIST));
         btnViewModeGrid.setOnClickListener(v -> setCatalogViewMode(CatalogViewMode.GRID));
@@ -372,7 +358,7 @@ public class KasirFragment extends Fragment {
 
         View tabletPane = view.findViewById(R.id.tabletCartPane);
         if (tabletPane != null) {
-            tabletCartHolder = new CartPanelHolder(tabletPane, null, false, defaultCheckoutMethod);
+            tabletCartHolder = new CartPanelHolder(tabletPane, null, false, PosConstants.PaymentMethod.TUNAI);
         } else {
             stickyCartBar = view.findViewById(R.id.stickyCartBar);
             tvStickyCartCount = view.findViewById(R.id.tvStickyCartCount);
@@ -385,7 +371,6 @@ public class KasirFragment extends Fragment {
             else if (btnOpenCartSheet != null) btnOpenCartSheet.setOnClickListener(v -> openPhoneCartBottomSheet(true));
         }
 
-        renderKasirModeToggle();
         applyCatalogViewModeUi();
 
         Integer initVer = viewModel.getDataVersion().getValue();
@@ -407,7 +392,6 @@ public class KasirFragment extends Fragment {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_SEARCH_QUERY, currentSearchQuery);
         outState.putString(STATE_CATEGORY, selectedCategory);
-        outState.putString(STATE_METHOD, defaultCheckoutMethod);
         outState.putString(STATE_VIEW_MODE, viewMode.name());
         outState.putString(STATE_SCANNER_SELECTED_KEY, selectedScannerKey);
     }
@@ -551,41 +535,6 @@ public class KasirFragment extends Fragment {
                 }
             });
         });
-    }
-
-    private void setKasirQuickMode(@NonNull String paymentMethod) {
-        defaultCheckoutMethod = paymentMethod;
-        renderKasirModeToggle();
-        if (tabletCartHolder != null) {
-            tabletCartHolder.selectMethod(paymentMethod);
-        }
-        if (sheetCartHolder != null) {
-            sheetCartHolder.selectMethod(paymentMethod);
-        }
-    }
-
-    private void renderKasirModeToggle() {
-        boolean isKasbon = PosConstants.PaymentMethod.KASBON.equals(defaultCheckoutMethod);
-        if (btnModeTunai != null && btnModeKasbon != null) {
-            int activeBg = requireContext().getColor(R.color.dokan_primary);
-            int activeFg = requireContext().getColor(R.color.dokan_on_primary);
-            int inactiveBg = requireContext().getColor(R.color.dokan_panel);
-            int inactiveFg = requireContext().getColor(R.color.dokan_muted);
-            if (isKasbon) {
-                btnModeKasbon.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-                btnModeKasbon.setTextColor(activeFg);
-                btnModeTunai.setBackgroundTintList(ColorStateList.valueOf(inactiveBg));
-                btnModeTunai.setTextColor(inactiveFg);
-            } else {
-                btnModeTunai.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-                btnModeTunai.setTextColor(activeFg);
-                btnModeKasbon.setBackgroundTintList(ColorStateList.valueOf(inactiveBg));
-                btnModeKasbon.setTextColor(inactiveFg);
-            }
-        }
-        if (btnOpenCartSheet != null) {
-            btnOpenCartSheet.setText(isKasbon ? "Kasbon" : getString(R.string.kasir_btn_pay));
-        }
     }
 
     private void loadProducts() {
@@ -960,11 +909,6 @@ public class KasirFragment extends Fragment {
         sheet.show();
     }
 
-    /** Pemicu scan barcode dari header. */
-    public void openBarcodeScannerFromHeader() {
-        showBarcodeScannerDialog();
-    }
-
     private void showBarcodeScannerDialog() {
         scanner.show(true, (view, code) -> tryBarcodeScan(code, false, (message, added) -> {
             TextView status = view.findViewById(R.id.tvScannerStatus);
@@ -1168,7 +1112,7 @@ public class KasirFragment extends Fragment {
         View content = LayoutInflater.from(requireContext()).inflate(R.layout.view_cart_panel, null, false);
         dialog.setContentView(content);
         activeCartSheet = dialog;
-        sheetCartHolder = new CartPanelHolder(content, dialog::dismiss, startOnPayStage, defaultCheckoutMethod);
+        sheetCartHolder = new CartPanelHolder(content, dialog::dismiss, startOnPayStage, PosConstants.PaymentMethod.TUNAI);
         sheetCartHolder.render(viewModel.getCartValue());
         dialog.setOnDismissListener(d -> {
             sheetCartHolder = null;
@@ -1208,11 +1152,24 @@ public class KasirFragment extends Fragment {
         }
     }
 
+    private void confirmClearCart() {
+        if (!isAdded() || viewModel.getCartValue().isEmpty()) return;
+        if (activeClearCartDialog != null && activeClearCartDialog.isShowing()) {
+            activeClearCartDialog.dismiss();
+        }
+        activeClearCartDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Kosongkan Keranjang?")
+                .setMessage("Semua barang di keranjang saat ini akan dihapus.")
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton("Kosongkan", (d, w) -> viewModel.clearCart())
+                .show();
+    }
+
     /** Memo & Receipt Bottom Sheet KASA dengan toggle Nota WhatsApp | Struk Thermal. */
     private void showCheckoutSuccessDialog(@NonNull CheckoutRepository.CheckoutReceipt receipt) {
         if (!isAdded()) return;
         String waText = ReceiptFormatter.formatWhatsAppReceipt(receipt);
-        String thermalText = buildThermalPreviewText(receipt);
+        String thermalText = ReceiptFormatter.formatThermalPreview(receipt, null);
         byte[] escPos = ReceiptFormatter.buildEscPosBytes(receipt, null);
 
         if (activeReceiptSheet != null && activeReceiptSheet.isShowing()) {
@@ -1286,56 +1243,6 @@ public class KasirFragment extends Fragment {
         sheet.show();
     }
 
-    @NonNull
-    private static String buildThermalPreviewText(@NonNull CheckoutRepository.CheckoutReceipt receipt) {
-        int width = receipt.store.paperSize == PosConstants.PAPER_SIZE_80MM ? 48 : 32;
-        String div = new String(new char[width]).replace('\0', '-');
-        String header = receipt.store.receiptHeader.trim().isEmpty()
-                ? receipt.store.storeName.toUpperCase(Locale.ROOT)
-                : receipt.store.receiptHeader.trim();
-        String footer = receipt.store.receiptFooter.trim().isEmpty()
-                ? "Terima kasih telah berbelanja!"
-                : receipt.store.receiptFooter.trim();
-
-        StringBuilder sb = new StringBuilder();
-        sb.append(header).append('\n');
-        if (!receipt.store.address.trim().isEmpty()) {
-            sb.append(receipt.store.address.trim()).append('\n');
-        }
-        sb.append(div).append('\n');
-        sb.append("No   : ").append(receipt.transaction.invoiceNo).append('\n');
-        sb.append("Tgl  : ").append(ReceiptFormatter.formatReceiptTimestamp(receipt.transaction.trxDate)).append('\n');
-        sb.append("Kasir: ").append(receipt.cashierName).append('\n');
-        sb.append(div).append('\n');
-        for (TransactionItemEntity item : receipt.items) {
-            sb.append(item.productNameSnapshot).append('\n');
-            String qtyPrice = item.qty + " " + item.unitNameSnapshot + " x "
-                    + CurrencyFormatter.formatRupiah(item.sellPriceSnapshot);
-            sb.append(ReceiptFormatter.leftRight(qtyPrice, CurrencyFormatter.formatRupiah(item.lineSubtotal), width))
-                    .append('\n');
-            if (item.itemDiscount > 0L) {
-                sb.append(ReceiptFormatter.leftRight("  Diskon", "-" + CurrencyFormatter.formatRupiah(item.itemDiscount), width))
-                        .append('\n');
-            }
-        }
-        sb.append(div).append('\n');
-        sb.append(ReceiptFormatter.leftRight("Subtotal", CurrencyFormatter.formatRupiah(receipt.transaction.subtotal), width)).append('\n');
-        if (receipt.transaction.discountAmount > 0L) {
-            sb.append(ReceiptFormatter.leftRight("Diskon Nota", "-" + CurrencyFormatter.formatRupiah(receipt.transaction.discountAmount), width)).append('\n');
-        }
-        sb.append(ReceiptFormatter.leftRight("TOTAL", CurrencyFormatter.formatRupiah(receipt.transaction.totalAmount), width)).append('\n');
-        sb.append(ReceiptFormatter.leftRight("Metode", receipt.transaction.paymentMethod, width)).append('\n');
-        if (PosConstants.PaymentMethod.TUNAI.equals(receipt.transaction.paymentMethod)) {
-            sb.append(ReceiptFormatter.leftRight("Bayar", CurrencyFormatter.formatRupiah(receipt.transaction.paidAmount), width)).append('\n');
-            sb.append(ReceiptFormatter.leftRight("Kembali", CurrencyFormatter.formatRupiah(receipt.transaction.changeAmount), width)).append('\n');
-        } else if (PosConstants.PaymentMethod.KASBON.equals(receipt.transaction.paymentMethod) && receipt.kasbon != null) {
-            sb.append(ReceiptFormatter.leftRight("Pelanggan", receipt.kasbon.customerName, width)).append('\n');
-        }
-        sb.append(div).append('\n');
-        sb.append(footer);
-        return sb.toString();
-    }
-
     @Override
     public void onDestroyView() {
         loadProductsSeq.incrementAndGet();
@@ -1349,6 +1256,7 @@ public class KasirFragment extends Fragment {
         if (activeReceiptSheet != null && activeReceiptSheet.isShowing()) activeReceiptSheet.dismiss();
         if (activeQtyDialog != null && activeQtyDialog.isShowing()) activeQtyDialog.dismiss();
         if (activeQuickAddDialog != null && activeQuickAddDialog.isShowing()) activeQuickAddDialog.dismiss();
+        if (activeClearCartDialog != null && activeClearCartDialog.isShowing()) activeClearCartDialog.dismiss();
         scanner.dismiss();
         tabletCartHolder = null;
         sheetCartHolder = null;
@@ -1357,6 +1265,7 @@ public class KasirFragment extends Fragment {
         activeReceiptSheet = null;
         activeQtyDialog = null;
         activeQuickAddDialog = null;
+        activeClearCartDialog = null;
         pendingPhotoPickCallback = null;
     }
 
@@ -1509,7 +1418,7 @@ public class KasirFragment extends Fragment {
         private final ImageView ivQrisStaticImage;
         private final TextView tvQrisAmountHint;
         private final View panelKasbon;
-        @Nullable private String boundQrisPath;
+        @Nullable private volatile String boundQrisPath;
 
         private final TextInputEditText etPaidAmount;
         private final TextView tvChangePreview;
@@ -1608,7 +1517,7 @@ public class KasirFragment extends Fragment {
             rvItems.setLayoutManager(new LinearLayoutManager(requireContext()));
             rvItems.setAdapter(adapter);
 
-            btnClear.setOnClickListener(v -> viewModel.clearCart());
+            btnClear.setOnClickListener(v -> confirmClearCart());
             btnStageReview.setOnClickListener(v -> setStage(false));
             btnStagePay.setOnClickListener(v -> setStage(true));
             root.findViewById(R.id.btnCartGotoPay).setOnClickListener(v -> setStage(true));
@@ -1699,16 +1608,20 @@ public class KasirFragment extends Fragment {
                 ivQrisStaticImage.setColorFilter(requireContext().getColor(R.color.dokan_text));
                 return;
             }
-            final String versionKey = StoreMediaHelper.getMediaVersionKey(path);
-            if (versionKey != null && versionKey.equals(boundQrisPath)) return;
-            boundQrisPath = versionKey;
+            final String requestedPath = path.trim();
             final Context appContext = requireContext().getApplicationContext();
             viewModel.runIo(() -> {
-                Bitmap bmp = StoreMediaHelper.loadStoredBitmap(appContext, path, 512);
+                final String versionKey = StoreMediaHelper.getMediaVersionKey(requestedPath);
+                if (versionKey != null && versionKey.equals(boundQrisPath)) return;
+                Bitmap bmp = StoreMediaHelper.loadStoredBitmap(appContext, requestedPath, 512);
                 mainHandler.post(() -> {
                     if (!isAdded() || getView() == null) return;
-                    if (versionKey == null || !versionKey.equals(boundQrisPath)) return;
+                    StoreEntity latestStore = viewModel.getStoreValue();
+                    String latestPath = latestStore != null && latestStore.qrisImagePath != null
+                            ? latestStore.qrisImagePath.trim() : null;
+                    if (!requestedPath.equals(latestPath)) return;
                     if (bmp != null) {
+                        boundQrisPath = versionKey;
                         ivQrisStaticImage.clearColorFilter();
                         ivQrisStaticImage.setImageBitmap(bmp);
                     } else {

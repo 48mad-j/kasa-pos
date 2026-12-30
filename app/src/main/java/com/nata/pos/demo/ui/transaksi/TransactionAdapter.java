@@ -54,6 +54,29 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
         return new VH(v);
     }
 
+    public enum StatusKind {
+        VOID,
+        KASBON_UNPAID,
+        KASBON_PAID,
+        COMPLETED
+    }
+
+    @NonNull
+    public static StatusKind resolveStatusKind(
+            @NonNull com.nata.pos.core.data.local.entity.TransactionEntity trx,
+            @Nullable com.nata.pos.core.data.local.entity.KasbonRecordEntity kasbon) {
+        if (PosConstants.TransactionStatus.VOID.equals(trx.status)) {
+            return StatusKind.VOID;
+        }
+        if (PosConstants.PaymentMethod.KASBON.equals(trx.paymentMethod)) {
+            boolean paid = kasbon != null
+                    && (PosConstants.KasbonStatus.LUNAS.equals(kasbon.status)
+                            || kasbon.paidDebt >= kasbon.totalDebt);
+            return paid ? StatusKind.KASBON_PAID : StatusKind.KASBON_UNPAID;
+        }
+        return StatusKind.COMPLETED;
+    }
+
     @Override
     public void onBindViewHolder(@NonNull VH holder, int position) {
         TransactionRepository.TransactionSummary s = items.get(position);
@@ -64,13 +87,17 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
                 + " · Kasir: " + s.cashierName
                 + " · " + s.itemCount + " item");
 
-        boolean isKasbon = PosConstants.PaymentMethod.KASBON.equals(s.transaction.paymentMethod);
+        StatusKind statusKind = resolveStatusKind(s.transaction, s.kasbon);
+        boolean isVoid = statusKind == StatusKind.VOID;
+        boolean isUnpaidKasbon = statusKind == StatusKind.KASBON_UNPAID;
+        boolean isKasbonPaid = statusKind == StatusKind.KASBON_PAID;
+
         String method = s.transaction.paymentMethod;
         if (s.kasbon != null) {
             method += " · " + s.kasbon.customerName;
         }
         holder.tvMethod.setText(method);
-        if (isKasbon) {
+        if (isUnpaidKasbon) {
             holder.tvMethod.setBackgroundResource(R.drawable.bg_badge_danger);
             holder.tvMethod.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
         } else {
@@ -81,14 +108,13 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
         holder.tvTotal.setText(CurrencyFormatter.formatRupiah(s.transaction.totalAmount));
 
         boolean isSelected = selectedTrxId != null && selectedTrxId.equals(s.transaction.trxId);
-        boolean isVoid = PosConstants.TransactionStatus.VOID.equals(s.transaction.status);
-        holder.tvStatus.setText(isVoid ? "Void" : (isKasbon ? "Kasbon" : "Selesai"));
+        holder.tvStatus.setText(isVoid ? "Void" : (isUnpaidKasbon ? "Kasbon" : (isKasbonPaid ? "Lunas" : "Selesai")));
         if (isVoid) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_danger);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
             holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
             holder.tvTotal.setPaintFlags(holder.tvTotal.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-        } else if (isKasbon) {
+        } else if (isUnpaidKasbon) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_danger);
             holder.tvStatus.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
             holder.tvTotal.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));

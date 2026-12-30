@@ -80,7 +80,6 @@ public class MainActivity extends AppCompatActivity {
     @Nullable private TextView tvTopStoreAvatar;
     private TextView tvTopStoreName;
     private TextView tvTopUserRole;
-    @Nullable private ImageButton btnTopScanBarcode;
     private ImageButton btnTopResetCart;
     private MaterialButton btnTopLogout;
     private NavigationBarView bottomNavigation;
@@ -174,7 +173,6 @@ public class MainActivity extends AppCompatActivity {
         tvTopStoreAvatar = findViewById(R.id.tvTopStoreAvatar);
         tvTopStoreName = findViewById(R.id.tvTopStoreName);
         tvTopUserRole = findViewById(R.id.tvTopUserRole);
-        btnTopScanBarcode = findViewById(R.id.btnTopScanBarcode);
         btnTopResetCart = findViewById(R.id.btnTopResetCart);
         bottomNavigation = findViewById(R.id.bottomNavigation);
         btnTopLogout = findViewById(R.id.btnTopLogout);
@@ -201,9 +199,6 @@ public class MainActivity extends AppCompatActivity {
 
         btnTopLogout.setOnClickListener(v -> confirmLogout());
         btnTopResetCart.setOnClickListener(v -> confirmResetCart());
-        if (btnTopScanBarcode != null) {
-            btnTopScanBarcode.setOnClickListener(v -> triggerHeaderBarcodeScan());
-        }
         bottomNavigation.setOnItemSelectedListener(this::onNavItemSelected);
 
         viewModel.getScreenRoute().observe(this, this::renderRoute);
@@ -224,13 +219,6 @@ public class MainActivity extends AppCompatActivity {
         });
         viewModel.getCartState().observe(this, state -> updateHeaderActionButtons());
         viewModel.getDataVersion().observe(this, v -> refreshLowStockNavBadge());
-    }
-
-    private void triggerHeaderBarcodeScan() {
-        Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragmentContainer);
-        if (current instanceof KasirFragment) {
-            ((KasirFragment) current).openBarcodeScannerFromHeader();
-        }
     }
 
     public void startOnboardingTour() {
@@ -407,10 +395,9 @@ public class MainActivity extends AppCompatActivity {
     private void updateHeaderActionButtons() {
         boolean onKasir = viewModel.getSelectedTab().getValue() == AppTab.KASIR;
         boolean hasItems = !viewModel.getCartValue().isEmpty();
-        if (btnTopScanBarcode != null) {
-            btnTopScanBarcode.setVisibility(View.GONE);
-        }
-        btnTopResetCart.setVisibility(onKasir && hasItems ? View.VISIBLE : View.GONE);
+        // On tablets, the persistent cart pane already shows btnCartClear directly in its header.
+        boolean showTopReset = onKasir && hasItems && !isTabletDevice(this);
+        btnTopResetCart.setVisibility(showTopReset ? View.VISIBLE : View.GONE);
         if (btnTopLogout != null) {
             btnTopLogout.setVisibility(viewModel.isAppLockEnabledValue() ? View.VISIBLE : View.GONE);
         }

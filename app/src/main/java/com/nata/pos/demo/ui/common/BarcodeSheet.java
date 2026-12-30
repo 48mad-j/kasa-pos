@@ -83,7 +83,7 @@ public final class BarcodeSheet {
     }
 
     public void show(boolean checkout, BiConsumer<View, String> onCode, Consumer<View> configure) {
-        if (current != null || !host.isAdded()) return;
+        if (current != null || !host.isAdded() || host.getView() == null) return;
         Session session = new Session(onCode);
         current = session;
         session.view.findViewById(R.id.scannerCart).setVisibility(checkout ? View.VISIBLE : View.GONE);
@@ -103,7 +103,15 @@ public final class BarcodeSheet {
     }
 
     public void dismiss() {
-        if (current != null) current.dialog.dismiss();
+        Session closing = current;
+        if (closing != null) {
+            // Detach immediately so rapid reopen after dismiss is never dropped while Dialog dispatches async onDismiss.
+            current = null;
+            closing.release();
+            if (closing.dialog.isShowing()) {
+                closing.dialog.dismiss();
+            }
+        }
     }
 
     /**

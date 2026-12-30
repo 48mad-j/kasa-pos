@@ -576,7 +576,6 @@ public class TransaksiFragment extends Fragment {
         TextView tvHeroRemain = view.findViewById(R.id.tvKasbonDialogHeroRemain);
         ChipGroup chipGroupQuick = view.findViewById(R.id.chipGroupKasbonQuickAmounts);
         TextInputEditText etAmount = view.findViewById(R.id.etKasbonPayAmount);
-        View btnFullShortcut = view.findViewById(R.id.btnKasbonPayFullShortcut);
         ChipGroup chipMethod = view.findViewById(R.id.chipGroupKasbonMethod);
         TextInputEditText etNote = view.findViewById(R.id.etKasbonPayNote);
         TextView tvAfterPreview = view.findViewById(R.id.tvKasbonAfterPreview);
@@ -634,7 +633,6 @@ public class TransaksiFragment extends Fragment {
             boolean isLunas = remaining <= 0L;
             btnSubmit.setEnabled(!isLunas);
             etAmount.setEnabled(!isLunas);
-            btnFullShortcut.setEnabled(!isLunas);
             etAmount.setText(isLunas ? "0" : String.valueOf(remaining));
             renderQuickChips.run();
 
@@ -682,8 +680,6 @@ public class TransaksiFragment extends Fragment {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) { updateAfterPreview.run(); }
         });
-
-        btnFullShortcut.setOnClickListener(v -> etAmount.setText(String.valueOf(currentHolder[0].getRemainingDebt())));
 
         final boolean[] payingKasbon = {false};
         btnSubmit.setOnClickListener(v -> {
@@ -799,7 +795,8 @@ public class TransaksiFragment extends Fragment {
             holder.tvStatus.setTextColor(holder.itemView.getContext().getColor(R.color.dokan_danger_on_bg));
             String note = (log.note == null || log.note.trim().isEmpty()) ? "Retur stok" : log.note;
             holder.tvMeta.setText(ReceiptFormatter.formatReceiptTimestamp(log.createdAt) + " · " + note);
-            holder.tvMethod.setText("Aktor: " + log.actorRole);
+            String actorLabel = PosConstants.UserRole.MASTER.equals(log.actorRole) ? "Pemilik" : "Kasir";
+            holder.tvMethod.setText("Dicatat: " + actorLabel);
             holder.tvTotal.setText(log.stockDelta + " unit");
             holder.tvTotal.setTextColor(holder.itemView.getContext().getColor(R.color.dokan_danger));
         }

@@ -225,10 +225,6 @@ public class ProfilFragment extends Fragment {
                 ((MainActivity) getActivity()).startOnboardingTour();
             }
         });
-        View menuResetStore = view.findViewById(R.id.menuResetStore);
-        if (menuResetStore != null) {
-            menuResetStore.setOnClickListener(v -> showResetStoreDialog());
-        }
         btnProfilLogout.setOnClickListener(v -> {
             if (viewModel.isAppLockEnabledValue()) {
                 viewModel.logoutToPinScreen();
@@ -508,26 +504,36 @@ public class ProfilFragment extends Fragment {
             btnExportPdf.setEnabled(false);
             btnExportExcel.setEnabled(false);
             viewModel.runIo(() -> {
-                ProfitLossReportService.MonthlyProfitLossReport r = viewModel.getReportService()
-                        .generateMonthlyReport(store.storeId, user.userId, user.role, ym.getYear(), ym.getMonthValue());
-                mainHandler.post(() -> {
-                    if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
-                    reportHolder[0] = r;
-                    btnExportPdf.setEnabled(!isExportingReport);
-                    btnExportExcel.setEnabled(!isExportingReport);
-                    tvPeriod.setText(r.periodLabel);
-                    tvNet.setText(CurrencyFormatter.formatRupiah(r.netProfit));
-                    tvStats.setText(r.completedCount + " transaksi selesai · " + r.voidedCount + " Void");
-                    tvReceivables.setText(CurrencyFormatter.formatRupiah(r.uncollectedReceivables)
-                            + " (" + r.unpaidKasbons.size() + " pelanggan)");
+                try {
+                    ProfitLossReportService.MonthlyProfitLossReport r = viewModel.getReportService()
+                            .generateMonthlyReport(store.storeId, user.userId, user.role, ym.getYear(), ym.getMonthValue());
+                    mainHandler.post(() -> {
+                        if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
+                        reportHolder[0] = r;
+                        btnExportPdf.setEnabled(!isExportingReport);
+                        btnExportExcel.setEnabled(!isExportingReport);
+                        tvPeriod.setText(r.periodLabel);
+                        tvNet.setText(CurrencyFormatter.formatRupiah(r.netProfit));
+                        tvStats.setText(r.completedCount + " transaksi selesai · " + r.voidedCount + " Void");
+                        tvReceivables.setText(CurrencyFormatter.formatRupiah(r.uncollectedReceivables)
+                                + " (" + r.unpaidKasbons.size() + " pelanggan)");
 
-                    String summary = "Omzet Kotor   : " + CurrencyFormatter.formatRupiah(r.grossRevenue) + "\n"
-                            + "Total Diskon  : -" + CurrencyFormatter.formatRupiah(r.totalDiscount) + "\n"
-                            + "Total HPP     : -" + CurrencyFormatter.formatRupiah(r.totalHpp) + "\n"
-                            + "Laba Bersih   : " + CurrencyFormatter.formatRupiah(r.netProfit);
-                    tvBreakdown.setText(summary);
-                    chart.setBuckets(r.weeklyProfits);
-                });
+                        String summary = "Omzet Kotor   : " + CurrencyFormatter.formatRupiah(r.grossRevenue) + "\n"
+                                + "Total Diskon  : -" + CurrencyFormatter.formatRupiah(r.totalDiscount) + "\n"
+                                + "Total HPP     : -" + CurrencyFormatter.formatRupiah(r.totalHpp) + "\n"
+                                + "Laba Bersih   : " + CurrencyFormatter.formatRupiah(r.netProfit);
+                        tvBreakdown.setText(summary);
+                        chart.setBuckets(r.weeklyProfits);
+                    });
+                } catch (Exception e) {
+                    KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ASYNC,
+                            "Gagal memuat laporan laba/rugi: " + e.getMessage(), true);
+                    mainHandler.post(() -> {
+                        if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
+                        Toast.makeText(requireContext(),
+                                "Gagal memuat laporan: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
             });
         };
 
@@ -956,7 +962,7 @@ public class ProfilFragment extends Fragment {
             int width = is80 ? 48 : 32;
             String div = new String(new char[width]).replace('\0', '-');
             String hdr = readText(etHeader);
-            if (hdr.isEmpty()) hdr = store.storeName.toUpperCase();
+            if (hdr.isEmpty()) hdr = store.storeName.toUpperCase(java.util.Locale.ROOT);
             String ftr = readText(etFooter);
             if (ftr.isEmpty()) ftr = "Terima kasih telah berbelanja!";
 
@@ -1459,9 +1465,11 @@ public class ProfilFragment extends Fragment {
                     if (isRestoringOrResetting) return;
                     isRestoringOrResetting = true;
                     String pin = etPin.getText().toString().trim();
+                    final Context appContext = requireContext().getApplicationContext();
                     viewModel.runIo(() -> {
                         try {
                             viewModel.getBackupService().resetLocalStore(user.userId, user.role, pin);
+                            StoreMediaHelper.clearAllLocalMedia(appContext);
                             viewModel.onStoreResetCompleted();
                             mainHandler.post(() -> {
                                 isRestoringOrResetting = false;
