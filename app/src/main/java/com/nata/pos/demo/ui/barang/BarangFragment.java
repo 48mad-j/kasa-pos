@@ -48,9 +48,12 @@ import com.nata.pos.core.data.repository.InventoryRepository;
 import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.KulakanFormatter;
 import com.nata.pos.core.util.CsvParser;
+import com.nata.pos.core.util.ProductWorkbook;
+import java.io.BufferedInputStream;
 import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.common.BarcodeSheet;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.KasaUiHelper;
 
@@ -73,6 +76,7 @@ public class BarangFragment extends Fragment {
     private enum FilterMode { ALL, EMPTY, LOW_STOCK, EXPIRED, ARCHIVED }
 
     private PosAppViewModel viewModel;
+    private final BarcodeSheet scanner = new BarcodeSheet(this);
     private InventoryProductAdapter adapter;
     private TextView tvSummaryCount;
     private MaterialButton btnKulakan;
@@ -292,7 +296,7 @@ public class BarangFragment extends Fragment {
                 result = viewModel.getDatabase().productDao().attachUnits(archived);
             } else {
                 List<ProductWithUnits> active = viewModel.getDatabase().productDao()
-                        .searchProductsWithUnitsFts(store.storeId, query, 250);
+                        .searchProductsWithUnitsFts(store.storeId, query, -1);
                 if (mode == FilterMode.EMPTY) {
                     result = new ArrayList<>();
                     for (ProductWithUnits pw : active) {
@@ -407,7 +411,8 @@ public class BarangFragment extends Fragment {
             if (isImportingCsv) return;
             sheet.dismiss();
             try {
-                importCsvLauncher.launch(new String[]{"text/csv", "text/comma-separated-values", "text/plain", "*/*"});
+                importCsvLauncher.launch(new String[]{"text/csv", "text/comma-separated-values", "text/plain",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"});
             } catch (ActivityNotFoundException e) {
                 Toast.makeText(requireContext(), "Perangkat tidak memiliki aplikasi pemilih berkas.", Toast.LENGTH_SHORT).show();
             }
@@ -428,14 +433,33 @@ public class BarangFragment extends Fragment {
             int skipped = 0;
             try (InputStream in = appContext.getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IllegalStateException("File tidak dapat dibuka.");
-                String rawCsv = PosAppViewModel.readUtf8Bounded(in, PosAppViewModel.MAX_IMPORT_FILE_BYTES);
-                BufferedReader reader = new BufferedReader(new StringReader(rawCsv));
-                String line;
+                BufferedInputStream input = new BufferedInputStream(in);
+                input.mark(4);
+                int firstByte = input.read();
+                int secondByte = input.read();
+                input.reset();
+                if (firstByte == 0xD0 && secondByte == 0xCF) {
+                    throw new java.io.IOException("Simpan file .xls sebagai .xlsx atau CSV.");
+                }
+                boolean excel = firstByte == 'P' && secondByte == 'K';
+                java.util.Iterator<List<String>> sheet = excel
+                        ? ProductWorkbook.read(input, appContext.getCacheDir(), PosAppViewModel.MAX_IMPORT_FILE_BYTES).iterator()
+                        : null;
+                BufferedReader csv = excel ? null : new BufferedReader(new StringReader(
+                        PosAppViewModel.readUtf8Bounded(input, PosAppViewModel.MAX_IMPORT_FILE_BYTES)));
                 boolean first = true;
-                while ((line = reader.readLine()) != null) {
-                    String trimmed = CsvParser.stripBom(line).trim();
-                    if (trimmed.isEmpty()) continue;
-                    List<String> cols = CsvParser.parseLine(trimmed);
+                while (true) {
+                    List<String> cols;
+                    if (sheet != null) {
+                        if (!sheet.hasNext()) break;
+                        cols = sheet.next();
+                    } else {
+                        String line = csv.readLine();
+                        if (line == null) break;
+                        String trimmed = CsvParser.stripBom(line).trim();
+                        if (trimmed.isEmpty()) continue;
+                        cols = CsvParser.parseLine(trimmed);
+                    }
                     if (first && CsvParser.isProductImportHeader(cols)) {
                         first = false;
                         continue;
@@ -450,11 +474,10 @@ public class BarangFragment extends Fragment {
                         String barcode = cols.get(1);
                         String category = cols.get(2).isEmpty() ? "Umum" : cols.get(2);
                         String baseUnit = cols.get(3).isEmpty() ? "Pcs" : cols.get(3);
-                        long cost = parseRawLong(cols.get(4));
-                        long sell = parseRawLong(cols.get(5));
-                        int stock = cols.size() > 6 ? (int) parseRawLong(cols.get(6)) : 0;
-                        int minStock = cols.size() > 7 && !cols.get(7).isEmpty()
-                                ? (int) parseRawLong(cols.get(7)) : 5;
+                        long cost = importAmount(cols.get(4));
+                        long sell = importAmount(cols.get(5));
+                        int stock = cols.size() > 6 && !cols.get(6).isEmpty() ? Math.toIntExact(importAmount(cols.get(6))) : 0;
+                        int minStock = cols.size() > 7 && !cols.get(7).isEmpty() ? Math.toIntExact(importAmount(cols.get(7))) : 5;
                         String exp = cols.size() > 8 ? cols.get(8) : "";
 
                         viewModel.getInventoryRepo().saveProduct(new InventoryRepository.SaveProductInput(
@@ -469,7 +492,7 @@ public class BarangFragment extends Fragment {
                 final int okCount = imported;
                 final int skipCount = skipped;
                 KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
-                        "Import CSV: " + okCount + " berhasil, " + skipCount + " dilewati", false);
+                        "Impor barang: " + okCount + " berhasil, " + skipCount + " dilewati", false);
                 if (okCount > 0) {
                     viewModel.notifyDataChanged();
                 }
@@ -482,7 +505,7 @@ public class BarangFragment extends Fragment {
                             Toast.LENGTH_LONG).show();
                 });
             } catch (Exception e) {
-                KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ASYNC, "Import CSV gagal: " + e.getMessage(), true);
+                KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ASYNC, "Impor gagal: " + e.getMessage(), true);
                 mainHandler.post(() -> {
                     isImportingCsv = false;
                     if (!isAdded() || getView() == null) return;
@@ -554,24 +577,10 @@ public class BarangFragment extends Fragment {
         MaterialButton btnSaveFinish = form.findViewById(R.id.btnFormSaveAndFinish);
 
         if (tilBarcode != null) {
-            tilBarcode.setEndIconOnClickListener(v -> {
-                EditText etScan = new EditText(requireContext());
-                etScan.setHint("Arahkan scanner HID / ketik kode barcode");
-                etScan.setSingleLine(true);
-                int pad = (int) (16 * getResources().getDisplayMetrics().density);
-                etScan.setPadding(pad, pad, pad, pad);
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Scan Barcode Produk")
-                        .setView(etScan)
-                        .setNegativeButton(R.string.action_cancel, null)
-                        .setPositiveButton("Gunakan", (d, w) -> {
-                            String scanned = etScan.getText() != null ? etScan.getText().toString().trim() : "";
-                            if (!scanned.isEmpty()) {
-                                etBarcode.setText(scanned);
-                            }
-                        })
-                        .show();
-            });
+            tilBarcode.setEndIconOnClickListener(v -> scanner.show(false, (view, code) -> {
+                etBarcode.setText(code);
+                scanner.dismiss();
+            }, view -> ((TextView) view.findViewById(R.id.btnScannerSubmit)).setText("Gunakan")));
         }
 
         List<ExtraUnitRow> extraRows = new ArrayList<>();
@@ -1112,6 +1121,7 @@ public class BarangFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        scanner.dismiss();
         super.onDestroyView();
         mainHandler.removeCallbacks(searchDebounceRunnable);
         if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
@@ -1127,6 +1137,12 @@ public class BarangFragment extends Fragment {
 
     private static long parseLongOrZero(@Nullable TextInputEditText et) {
         return parseRawLong(readText(et));
+    }
+
+    private static long importAmount(String raw) {
+        Long amount = CurrencyFormatter.parseRupiah(raw);
+        if (amount == null || amount < 0) throw new IllegalArgumentException("Angka tidak valid.");
+        return amount;
     }
 
     private static long parseRawLong(@NonNull String raw) {

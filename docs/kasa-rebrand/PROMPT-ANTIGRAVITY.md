@@ -1,0 +1,5 @@
+Gunakan antislop during untuk sesi ini. Implementasikan rebranding KASA POS di proyek Android Java ini. Baca AGENTS.md, aturan bisnis pos-java-rules dan docs/kasa-rebrand/README.md. Buka langsung 10 PNG yang ditautkan di sana, terutama 09 dan 10 untuk grid foto multi-satuan. Palet hangat Tabetei menggantikan aturan biru lama. Tablet selalu terang.
+
+Periksa git status dan diff dulu. Pertahankan pekerjaan lokal termasuk file baru. Gunakan Java 17, XML dan arsitektur yang ada. Terapkan tema, navigasi, Daftar, Grid, Pemindai, foto opsional saat tambah/edit dan pilihan satuan langsung dalam satu katalog. Pertahankan isi keranjang saat ganti tampilan. Jaga fitur lama, data offline, transaksi, stok, hak akses, pencarian instan dan barcode. Jangan reset data atau memakai migrasi destruktif.
+
+Kerjakan sampai implementasi dan pengujian selesai, bukan hanya membuat rencana. Ikuti skenario dan perintah verifikasi di README. Bandingkan screenshot HP dan tablet dengan mockup. Laporkan perubahan, hasil build dan tes, lokasi APK dan screenshot, selisih desain dan bagian yang belum teruji. Jangan commit atau push tanpa diminta.

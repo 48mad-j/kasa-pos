@@ -15,12 +15,12 @@
     <string name="login_subtitle">Pilih kartu akun di atas lalu ketuk PIN</string>
     <string name="login_forgot_pin">Lupa PIN?</string>
 
-    <string name="kasir_search_hint">Cari nama barang atau barcode…</string>
+    <string name="kasir_search_hint">Nama atau barcode</string>
     <string name="kasir_barcode_hint">Scan / ketik barcode produk</string>
     <string name="kasir_cart_empty">Keranjang kosong. Ketuk + Tambah pada produk.</string>
     <string name="kasir_btn_pay">Proses Pembayaran</string>
 
-    <string name="barang_search_hint">Cari nama, kategori, atau barcode…</string>
+    <string name="barang_search_hint">Nama, kategori, atau barcode</string>
     <string name="barang_btn_add">+ Barang</string>
     <string name="barang_btn_kulakan">Daftar Kulakan</string>
 

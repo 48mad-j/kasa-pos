@@ -56,6 +56,8 @@ import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.common.ReceiptPrinter;
+import com.nata.pos.demo.ui.common.BarcodeSheet;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.KasaUiHelper;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
@@ -80,6 +82,7 @@ public class KasirFragment extends Fragment {
     private static final String CATEGORY_ALL = "Semua";
 
     private PosAppViewModel viewModel;
+    private final ReceiptPrinter printer = new ReceiptPrinter(this);
 
     @Nullable private MaterialButton btnModeTunai;
     @Nullable private MaterialButton btnModeKasbon;
@@ -104,7 +107,7 @@ public class KasirFragment extends Fragment {
     @Nullable private CartPanelHolder tabletCartHolder;
     @Nullable private CartPanelHolder sheetCartHolder;
     @Nullable private BottomSheetDialog activeCartSheet;
-    @Nullable private BottomSheetDialog activeScannerSheet;
+    private final BarcodeSheet scanner = new BarcodeSheet(this);
     @Nullable private BottomSheetDialog activeReceiptSheet;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -114,6 +117,7 @@ public class KasirFragment extends Fragment {
 
     private String defaultCheckoutMethod = PosConstants.PaymentMethod.TUNAI;
     private String currentSearchQuery = "";
+    @Nullable private List<ProductWithUnits> catalog;
     private String selectedCategory = CATEGORY_ALL;
     private List<String> lastCategories = new ArrayList<>();
 
@@ -209,6 +213,7 @@ public class KasirFragment extends Fragment {
             int ver = v != null ? v : 0;
             if (ver == lastObservedDataVersion) return;
             lastObservedDataVersion = ver;
+            catalog = null;
             loadProducts();
         });
 
@@ -255,17 +260,18 @@ public class KasirFragment extends Fragment {
         final long seq = loadProductsSeq.incrementAndGet();
         final String query = currentSearchQuery;
         final String cat = selectedCategory;
+        List<ProductWithUnits> cached = catalog;
         if (progressLoading != null && productAdapter.getItemCount() == 0) {
             progressLoading.setVisibility(View.VISIBLE);
         }
 
         viewModel.runIo(() -> {
-            List<ProductWithUnits> allActive = viewModel.getDatabase().productDao()
-                    .searchProductsWithUnitsFts(store.storeId, "", 250);
-            int reconciledItems = viewModel.reconcileCartWithCatalog(allActive);
+            List<ProductWithUnits> allActive = cached != null ? cached
+                    : viewModel.getDatabase().productDao().activeCatalog(store.storeId);
 
-            List<StockPriceLogEntity> recentSales = viewModel.getDatabase().stockLogDao()
-                    .getRecentByAction(store.storeId, PosConstants.StockActionType.SALE, 60);
+            List<StockPriceLogEntity> recentSales = query.isEmpty()
+                    ? viewModel.getDatabase().stockLogDao().getRecentByAction(store.storeId, PosConstants.StockActionType.SALE, 60)
+                    : java.util.Collections.emptyList();
             Map<String, Integer> saleFreq = new HashMap<>();
             for (StockPriceLogEntity log : recentSales) {
                 if (log.productId != null) {
@@ -275,7 +281,8 @@ public class KasirFragment extends Fragment {
             }
             List<ProductWithUnits> quickTop = new ArrayList<>();
             for (ProductWithUnits pw : allActive) {
-                if (pw.product.stockQty > 0 && pw.getBaseUnitEntry() != null) {
+                if (query.isEmpty() && saleFreq.containsKey(pw.product.productId)
+                        && pw.product.stockQty > 0 && pw.getBaseUnitEntry() != null) {
                     quickTop.add(pw);
                 }
             }
@@ -311,7 +318,7 @@ public class KasirFragment extends Fragment {
 
             List<ProductWithUnits> queried = query.isEmpty()
                     ? allActive
-                    : viewModel.getDatabase().productDao().searchProductsWithUnitsFts(store.storeId, query, 100);
+                    : viewModel.getDatabase().productDao().searchProductsWithUnitsFts(store.storeId, query, -1);
 
             // Aturan Keras: stok 0 tersembunyi di daftar cepat Kasir, muncul saat dicari
             List<ProductWithUnits> filtered = new ArrayList<>();
@@ -338,9 +345,10 @@ public class KasirFragment extends Fragment {
                     lastCategories = catList;
                     renderCategoryChips(catList);
                 }
-                renderQuickRail(query.isEmpty() ? finalQuickTop : new ArrayList<>());
+                renderQuickRail(CATEGORY_ALL.equals(finalCat) ? finalQuickTop : new ArrayList<>());
 
-                if (reconciledItems > 0) {
+                catalog = allActive;
+                if (cached == null && viewModel.reconcileCartWithCatalog(allActive) > 0) {
                     Toast.makeText(requireContext(),
                             "Keranjang diselaraskan dengan pembaruan stok/harga terbaru.",
                             Toast.LENGTH_SHORT).show();
@@ -482,81 +490,31 @@ public class KasirFragment extends Fragment {
         showBarcodeScannerDialog();
     }
 
-    /** Scan Barcode Viewfinder Datar dengan jeda anti-dobel-scan 2 detik (FR-05). */
     private void showBarcodeScannerDialog() {
-        if (!isAdded()) return;
-        if (activeScannerSheet != null && activeScannerSheet.isShowing()) return;
-        BottomSheetDialog dialog = new BottomSheetDialog(requireContext(), R.style.Theme_Dokan_BottomSheetDialog);
-        activeScannerSheet = dialog;
-        View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_barcode_scanner, null, false);
-        dialog.setContentView(v);
-
-        TextView tvStatus = v.findViewById(R.id.tvScannerStatus);
-        EditText etBarcode = v.findViewById(R.id.etScannerBarcode);
-        TextView tvLiveCount = v.findViewById(R.id.tvScannerCartCount);
-        TextView tvLiveTotal = v.findViewById(R.id.tvScannerCartTotal);
-        MaterialButton btnFlash = v.findViewById(R.id.btnScannerFlash);
-        final boolean[] flashOn = {false};
-
-        Runnable syncLiveCart = () -> {
-            CartState s = viewModel.getCartValue();
-            tvLiveCount.setText("Keranjang Live: " + s.getTotalQty() + " item");
-            tvLiveTotal.setText(CurrencyFormatter.formatRupiah(s.getTotalAmount()));
-        };
-        syncLiveCart.run();
-
-        btnFlash.setOnClickListener(btn -> {
-            flashOn[0] = !flashOn[0];
-            btnFlash.setText(flashOn[0] ? "Flash ON" : "Flash");
-            Toast.makeText(requireContext(),
-                    flashOn[0] ? "Mode Flash Scanner diaktifkan." : "Flash dimatikan.",
-                    Toast.LENGTH_SHORT).show();
-        });
-
-        Runnable performScan = () -> {
-            String code = etBarcode.getText().toString().trim();
-            if (code.isEmpty()) return;
-            etBarcode.setText("");
-            tryBarcodeScan(code, false, msg -> {
-                tvStatus.setText(msg);
-                syncLiveCart.run();
+        scanner.show(true, (view, code) -> tryBarcodeScan(code, false, message -> {
+            TextView status = view.findViewById(R.id.tvScannerStatus);
+            status.setText(message);
+            showScannedCart(view);
+        }), view -> {
+            showScannedCart(view);
+            view.findViewById(R.id.btnScannerProceedCheckout).setOnClickListener(btn -> {
+                if (viewModel.getCartValue().isEmpty()) {
+                    Toast.makeText(requireContext(), "Scan barang lebih dulu.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                scanner.dismiss();
+                if (tabletCartHolder == null) openPhoneCartBottomSheet(true);
+                else tabletCartHolder.setStage(true);
             });
-        };
-
-        v.findViewById(R.id.btnScannerSubmit).setOnClickListener(btn -> performScan.run());
-        etBarcode.setOnEditorActionListener((tv, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-                performScan.run();
-                return true;
-            }
-            return false;
         });
+    }
 
-        v.findViewById(R.id.btnScannerProceedCheckout).setOnClickListener(btn -> {
-            if (viewModel.getCartValue().isEmpty()) {
-                Toast.makeText(requireContext(),
-                        "Keranjang masih kosong. Scan barang terlebih dahulu.",
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
-            dialog.dismiss();
-            if (tabletCartHolder == null) {
-                openPhoneCartBottomSheet(true);
-            } else {
-                tabletCartHolder.setStage(true);
-            }
-        });
-
-        if (getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).setDarkStatusBar(true);
-        }
-        dialog.setOnDismissListener(d -> {
-            if (activeScannerSheet == dialog) activeScannerSheet = null;
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).setDarkStatusBar(false);
-            }
-        });
-        dialog.show();
+    private void showScannedCart(View view) {
+        CartState cart = viewModel.getCartValue();
+        TextView count = view.findViewById(R.id.tvScannerCartCount);
+        TextView total = view.findViewById(R.id.tvScannerCartTotal);
+        count.setText(cart.getTotalQty() + " item");
+        total.setText(CurrencyFormatter.formatRupiah(cart.getTotalAmount()));
     }
 
     private interface ScanFeedback {
@@ -709,14 +667,7 @@ public class KasirFragment extends Fragment {
         }
         syncToggle[0].run();
 
-        dialogView.findViewById(R.id.btnReceiptPrint).setOnClickListener(v -> {
-            KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
-                    "Cetak ESC/POS " + receipt.store.paperSize + "mm (" + escPos.length + " B): " + receipt.transaction.invoiceNo, false);
-            Toast.makeText(requireContext(),
-                    "Payload ESC/POS " + receipt.store.paperSize + "mm (" + escPos.length
-                            + " bytes) siap dikirim ke printer Bluetooth tersimpan.",
-                    Toast.LENGTH_LONG).show();
-        });
+        dialogView.findViewById(R.id.btnReceiptPrint).setOnClickListener(v -> printer.send(v, viewModel, escPos));
         dialogView.findViewById(R.id.btnReceiptShareWa).setOnClickListener(v -> {
             try {
                 Intent send = new Intent(Intent.ACTION_SEND);
@@ -784,21 +735,20 @@ public class KasirFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        loadProductsSeq.incrementAndGet();
+        catalog = null;
         super.onDestroyView();
         mainHandler.removeCallbacks(searchDebounceRunnable);
         if (activeCartSheet != null && activeCartSheet.isShowing()) {
             activeCartSheet.dismiss();
         }
-        if (activeScannerSheet != null && activeScannerSheet.isShowing()) {
-            activeScannerSheet.dismiss();
-        }
+        scanner.dismiss();
         if (activeReceiptSheet != null && activeReceiptSheet.isShowing()) {
             activeReceiptSheet.dismiss();
         }
         tabletCartHolder = null;
         sheetCartHolder = null;
         activeCartSheet = null;
-        activeScannerSheet = null;
         activeReceiptSheet = null;
     }
 

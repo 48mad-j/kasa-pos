@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:fontFamily="@font/open_sans_bold"
-            android:text="Import Barang Massal"
+            android:text="Impor barang"
             android:textColor="@color/dokan_text"
             android:textSize="18sp" />
 
@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:text="Tambahkan puluhan hingga ratusan barang sekaligus dari template CSV atau Excel secara offline."
+            android:text="Gunakan CSV atau lembar pertama Excel (.xlsx). Ikuti urutan kolom pada contoh dan simpan barcode sebagai teks."
             android:textColor="@color/dokan_muted"
             android:textSize="13sp" />
 
@@ -66,7 +66,7 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/button_primary_height"
             android:layout_marginTop="10dp"
-            android:text="Pilih File Excel / CSV" />
+            android:text="Pilih file Excel atau CSV" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -80,7 +80,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/open_sans_bold"
-                android:text="Panduan Format Kolom (CSV)"
+                android:text="Urutan kolom"
                 android:textColor="@color/dokan_text"
                 android:textSize="13sp" />
 
@@ -89,7 +89,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:lineSpacingExtra="4dp"
-                android:text="• Wajib: nama, satuan_dasar, hpp, harga_jual\n• Opsional: barcode, kategori, stok, min_stok, expired_date (YYYY-MM-DD)\n• Contoh: Indomie Goreng,8998866200011,Mie Instan,Pcs,2800,3500,40,10,"
+                android:text="nama, barcode, kategori, satuan_dasar, hpp, harga_jual, stok, min_stok, expired_date\n\nIsi nama, satuan dasar, HPP, dan harga jual. Kosongkan kolom lain jika tidak dipakai. Gunakan tanggal YYYY-MM-DD."
                 android:textColor="@color/dokan_muted"
                 android:textSize="12sp" />
         </LinearLayout>

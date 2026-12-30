@@ -58,6 +58,7 @@ import com.nata.pos.core.util.TimeProvider;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.common.ReceiptPrinter;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.ReportPdfExporter;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
@@ -69,6 +70,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -95,6 +97,7 @@ public class ProfilFragment extends Fragment {
     }
 
     private PosAppViewModel viewModel;
+    private final ReceiptPrinter printer = new ReceiptPrinter(this);
 
     private View profilMenuPane;
     private View profilDetailPane;
@@ -1120,105 +1123,123 @@ public class ProfilFragment extends Fragment {
         TextView tvBadge = v.findViewById(R.id.tvPrinterStatusBadge);
         LinearLayout containerPaired = v.findViewById(R.id.containerPairedPrinters);
 
-        String[][] samplePrinters = {
-            {"RPP02N (Thermal 58mm)", "66:32:A1:40:9B:12"},
-            {"EPPOS EP58M (Thermal 58mm)", "0F:02:18:72:C4:01"},
-            {"Printer Kasir 80mm BT", "DC:0D:30:88:11:5A"}
-        };
-
         Runnable[] loadPrinterState = new Runnable[1];
-        loadPrinterState[0] = () -> viewModel.runIo(() -> {
-            String savedName = viewModel.getDatabase().localSettingDao()
-                    .getValue(PosConstants.LocalSettingKeys.SAVED_PRINTER_NAME);
-            String savedMac = viewModel.getDatabase().localSettingDao()
-                    .getValue(PosConstants.LocalSettingKeys.SAVED_PRINTER_MAC);
-            mainHandler.post(() -> {
-                if (!isAdded() || getView() == null) return;
-                if (savedName != null && !savedName.isEmpty()) {
-                    tvName.setText(savedName);
-                    tvMac.setText("MAC: " + (savedMac != null ? savedMac : "-"));
-                    tvBadge.setText("Tersimpan");
-                    tvBadge.setBackgroundResource(R.drawable.bg_badge_success);
-                    tvBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
-                } else {
-                    tvName.setText("RPP02N (Belum Dipilih)");
-                    tvMac.setText("Pilih printer di bawah untuk menyimpan");
-                    tvBadge.setText("Siaga");
-                    tvBadge.setBackgroundResource(R.drawable.bg_badge_warning);
-                    tvBadge.setTextColor(requireContext().getColor(R.color.dokan_warning));
+        loadPrinterState[0] = () -> printer.withAccess(() -> {
+            if (!v.isAttachedToWindow()) return;
+            containerPaired.removeAllViews();
+            tvBadge.setText("Memuat…");
+            viewModel.runIo(() -> {
+                List<String[]> paired = new ArrayList<>();
+                String problem = null;
+                try {
+                    paired.addAll(ReceiptPrinter.paired(v.getContext().getApplicationContext()));
+                } catch (java.io.IOException e) {
+                    problem = e.getMessage();
+                } catch (SecurityException denied) {
+                    problem = "Izinkan akses Bluetooth di pengaturan aplikasi.";
                 }
+                String notice = problem != null ? problem : "Pasangkan printer melalui pengaturan Bluetooth, lalu muat ulang.";
+                String savedName = viewModel.getDatabase().localSettingDao()
+                        .getValue(PosConstants.LocalSettingKeys.SAVED_PRINTER_NAME);
+                String savedMac = viewModel.getDatabase().localSettingDao()
+                        .getValue(PosConstants.LocalSettingKeys.SAVED_PRINTER_MAC);
+                mainHandler.post(() -> {
+                    if (!isAdded() || !v.isAttachedToWindow()) return;
+                    if (savedName != null && !savedName.isEmpty()) {
+                        tvName.setText(savedName);
+                        tvMac.setText("MAC: " + (savedMac != null ? savedMac : "-"));
+                        tvBadge.setText("Tersimpan");
+                        tvBadge.setBackgroundResource(R.drawable.bg_badge_success);
+                        tvBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
+                    } else {
+                        tvName.setText("Belum ada printer");
+                        tvMac.setText("Pilih perangkat di bawah");
+                        tvBadge.setText("Belum dipilih");
+                        tvBadge.setBackgroundResource(R.drawable.bg_badge_warning);
+                        tvBadge.setTextColor(requireContext().getColor(R.color.dokan_warning));
+                    }
 
-                containerPaired.removeAllViews();
-                float d = getResources().getDisplayMetrics().density;
-                for (String[] dev : samplePrinters) {
-                    MaterialCardView card = new MaterialCardView(requireContext());
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.bottomMargin = (int) (8 * d);
-                    card.setLayoutParams(lp);
-                    card.setRadius(12f * d);
-                    card.setCardElevation(0f);
-                    card.setCardBackgroundColor(requireContext().getColor(R.color.dokan_panel));
-                    card.setStrokeWidth((int) d);
-                    card.setStrokeColor(requireContext().getColor(R.color.dokan_border));
+                    containerPaired.removeAllViews();
+                    float d = getResources().getDisplayMetrics().density;
+                    if (paired.isEmpty()) {
+                        TextView empty = new TextView(requireContext());
+                        empty.setText(notice);
+                        empty.setTextColor(requireContext().getColor(R.color.dokan_muted));
+                        containerPaired.addView(empty);
+                    }
+                    for (String[] dev : paired) {
+                        MaterialCardView card = new MaterialCardView(requireContext());
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        lp.bottomMargin = (int) (8 * d);
+                        card.setLayoutParams(lp);
+                        card.setRadius(12f * d);
+                        card.setCardElevation(0f);
+                        card.setCardBackgroundColor(requireContext().getColor(R.color.dokan_panel));
+                        card.setStrokeWidth((int) d);
+                        card.setStrokeColor(requireContext().getColor(R.color.dokan_border));
 
-                    LinearLayout row = new LinearLayout(requireContext());
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    int p = (int) (12 * d);
-                    row.setPadding(p, p, p, p);
+                        LinearLayout row = new LinearLayout(requireContext());
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+                        int p = (int) (12 * d);
+                        row.setPadding(p, p, p, p);
 
-                    LinearLayout col = new LinearLayout(requireContext());
-                    col.setOrientation(LinearLayout.VERTICAL);
-                    LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    colLp.setMarginEnd((int) (8 * d));
-                    col.setLayoutParams(colLp);
-                    TextView n = new TextView(requireContext());
-                    n.setText(dev[0]);
-                    n.setMaxLines(1);
-                    n.setEllipsize(TextUtils.TruncateAt.END);
-                    n.setTypeface(null, Typeface.BOLD);
-                    n.setTextColor(requireContext().getColor(R.color.dokan_text));
-                    TextView m = new TextView(requireContext());
-                    m.setText("MAC: " + dev[1]);
-                    m.setMaxLines(1);
-                    m.setEllipsize(TextUtils.TruncateAt.END);
-                    m.setTypeface(Typeface.MONOSPACE);
-                    m.setTextSize(12f);
-                    m.setTextColor(requireContext().getColor(R.color.dokan_muted));
-                    col.addView(n);
-                    col.addView(m);
+                        LinearLayout col = new LinearLayout(requireContext());
+                        col.setOrientation(LinearLayout.VERTICAL);
+                        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        colLp.setMarginEnd((int) (8 * d));
+                        col.setLayoutParams(colLp);
+                        TextView n = new TextView(requireContext());
+                        n.setText(dev[0]);
+                        n.setMaxLines(1);
+                        n.setEllipsize(TextUtils.TruncateAt.END);
+                        n.setTypeface(null, Typeface.BOLD);
+                        n.setTextColor(requireContext().getColor(R.color.dokan_text));
+                        TextView m = new TextView(requireContext());
+                        m.setText("MAC: " + dev[1]);
+                        m.setMaxLines(1);
+                        m.setEllipsize(TextUtils.TruncateAt.END);
+                        m.setTypeface(Typeface.MONOSPACE);
+                        m.setTextSize(12f);
+                        m.setTextColor(requireContext().getColor(R.color.dokan_muted));
+                        col.addView(n);
+                        col.addView(m);
 
-                    boolean isSelected = dev[0].equals(savedName);
-                    MaterialButton btnPick = new MaterialButton(requireContext(), null,
-                            com.google.android.material.R.attr.materialButtonOutlinedStyle);
-                    btnPick.setText(isSelected ? "Aktif" : "Pilih");
-                    btnPick.setAllCaps(false);
-                    btnPick.setCornerRadius((int) (10 * d));
-                    btnPick.setTextColor(requireContext().getColor(
-                            isSelected ? R.color.dokan_primary : R.color.dokan_text));
-                    btnPick.setStrokeColor(ColorStateList.valueOf(requireContext().getColor(
-                            isSelected ? R.color.dokan_primary : R.color.dokan_border)));
-                    btnPick.setMinHeight((int) (48 * d));
-                    btnPick.setOnClickListener(b -> viewModel.runIo(() -> {
-                        String now = TimeProvider.system().nowUtcIso8601();
-                        viewModel.getDatabase().localSettingDao().upsert(new LocalSettingEntity(
-                                PosConstants.LocalSettingKeys.SAVED_PRINTER_NAME, dev[0], now));
-                        viewModel.getDatabase().localSettingDao().upsert(new LocalSettingEntity(
-                                PosConstants.LocalSettingKeys.SAVED_PRINTER_MAC, dev[1], now));
-                        mainHandler.post(() -> {
-                            if (!isAdded() || getView() == null) return;
-                            Toast.makeText(requireContext(), "Printer " + dev[0] + " disimpan.", Toast.LENGTH_SHORT).show();
-                            loadHubSummary();
-                            loadPrinterState[0].run();
-                        });
-                    }));
+                        boolean isSelected = dev[1].equals(savedMac);
+                        MaterialButton btnPick = new MaterialButton(requireContext(), null,
+                                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                        btnPick.setText(isSelected ? "Aktif" : "Pilih");
+                        btnPick.setAllCaps(false);
+                        btnPick.setEnabled(!isSelected);
+                        btnPick.setCornerRadius((int) (10 * d));
+                        btnPick.setTextColor(requireContext().getColor(
+                                isSelected ? R.color.dokan_primary : R.color.dokan_text));
+                        btnPick.setStrokeColor(ColorStateList.valueOf(requireContext().getColor(
+                                isSelected ? R.color.dokan_primary : R.color.dokan_border)));
+                        btnPick.setMinHeight((int) (48 * d));
+                        btnPick.setOnClickListener(b -> viewModel.runIo(() -> {
+                            String now = TimeProvider.system().nowUtcIso8601();
+                            viewModel.getDatabase().runInTransaction(() -> {
+                                viewModel.getDatabase().localSettingDao().upsert(new LocalSettingEntity(
+                                        PosConstants.LocalSettingKeys.SAVED_PRINTER_NAME, dev[0], now));
+                                viewModel.getDatabase().localSettingDao().upsert(new LocalSettingEntity(
+                                        PosConstants.LocalSettingKeys.SAVED_PRINTER_MAC, dev[1], now));
+                            });
+                            mainHandler.post(() -> {
+                                if (!isAdded() || getView() == null) return;
+                                Toast.makeText(requireContext(), "Printer " + dev[0] + " disimpan.", Toast.LENGTH_SHORT).show();
+                                loadHubSummary();
+                                loadPrinterState[0].run();
+                            });
+                        }));
 
-                    row.addView(col);
-                    row.addView(btnPick);
-                    card.addView(row);
-                    containerPaired.addView(card);
-                }
+                        row.addView(col);
+                        row.addView(btnPick);
+                        card.addView(row);
+                        containerPaired.addView(card);
+                    }
+                });
             });
         });
 
@@ -1231,19 +1252,11 @@ public class ProfilFragment extends Fragment {
             byte[] bytes = ReceiptFormatter.buildEscPosBytes(
                     new CheckoutRepository.CheckoutReceipt(mockTrx, Collections.singletonList(mockItem), store, "Master", null),
                     null);
-            KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
-                    "Test Print ESC/POS " + store.paperSize + "mm (" + bytes.length + " bytes)", false);
-            Toast.makeText(requireContext(),
-                    "Test Print ESC/POS " + store.paperSize + "mm (" + bytes.length + " bytes) berhasil digenerate!",
-                    Toast.LENGTH_LONG).show();
+            printer.send(b, viewModel, bytes);
         });
 
-        v.findViewById(R.id.btnReloadPrinters).setOnClickListener(b -> {
-            loadPrinterState[0].run();
-            Toast.makeText(requireContext(), "Daftar perangkat Bluetooth dimuat ulang.", Toast.LENGTH_SHORT).show();
-        });
-
-        loadPrinterState[0].run();
+        v.findViewById(R.id.btnReloadPrinters).setOnClickListener(b -> loadPrinterState[0].run());
+        v.post(loadPrinterState[0]);
     }
 
     /** Panel 7: Backup Lokal JSON (DB v3), Paket Free/Pro, & Reset Toko. */

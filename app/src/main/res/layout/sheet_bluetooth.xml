@@ -97,7 +97,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="@dimen/touch_target_min"
-                    android:text="Test Print ESC/POS"
+                    android:text="Cetak struk uji"
                     app:icon="@drawable/ic_print"
                     app:iconGravity="textStart"
                     app:iconTint="@color/dokan_on_primary" />
@@ -129,7 +129,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Siap langsung pakai tanpa pairing tambahan. Dilengkapi proteksi jeda anti-dobel-scan 2 detik (FR-05) di layar Kasir."
+                    android:text="Pasangkan pemindai di pengaturan Android. Di kasir, pilih kolom barcode lalu pindai barang."
                     android:textColor="@color/dokan_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -154,14 +154,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/open_sans_bold"
-                    android:text="Profil Printer Thermal"
+                    android:text="Perangkat yang dipasangkan"
                     android:textColor="@color/dokan_text"
                     android:textSize="14sp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Preset konfigurasi lokal untuk uji cetak ESC/POS"
+                    android:text="Pilih printer thermal Bluetooth Classic (ESC/POS)."
                     android:textColor="@color/dokan_muted"
                     android:textSize="11sp" />
             </LinearLayout>

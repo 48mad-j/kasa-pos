@@ -1,54 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sistem Desain Dokan Light UI (Default Siang Hari, WCAG AA terverifikasi) -->
-    <color name="dokan_surface">#FAF8F7</color>
+    <color name="dokan_surface">#F8FAFC</color>
     <color name="dokan_panel">#FFFFFF</color>
-    <color name="dokan_panel_soft">#F3EFEA</color>
-    <color name="dokan_border">#E8E2DE</color>
-
-    <color name="dokan_primary">#9E3A2B</color>
-    <color name="dokan_primary_pressed">#7F2D21</color>
-    <color name="dokan_primary_soft">#FAECE9</color>
+    <color name="dokan_panel_soft">#F1F5F9</color>
+    <color name="dokan_border">#D9E2EF</color>
+    <color name="dokan_primary">#1D63ED</color>
+    <color name="dokan_primary_pressed">#154BB8</color>
+    <color name="dokan_primary_soft">#EFF6FF</color>
     <color name="dokan_on_primary">#FFFFFF</color>
-
-    <color name="dokan_text">#1C1917</color>
-    <color name="dokan_muted">#78716C</color>
-    <color name="dokan_muted_on_soft">#57534E</color>
-
-    <!-- Semantik Dokan Light -->
-    <color name="dokan_danger">#C83A3A</color>
-    <color name="dokan_danger_on_bg">#B32626</color>
-    <color name="dokan_danger_bg">#FDECEC</color>
-    <color name="dokan_success">#2F7A4D</color>
-    <color name="dokan_success_bg">#EAF5EE</color>
-    <color name="dokan_warning">#B45309</color>
-    <color name="dokan_warning_bg">#FEF3C7</color>
-
-    <!-- Wadah Pastel Lembut (Hub Profil 3-Kolom & Thumbnail Produk, semua >= 5.6:1 AA) -->
-    <color name="dokan_pastel_amber_bg">#FEF3DC</color>
-    <color name="dokan_pastel_amber_fg">#9A4A0B</color>
-    <color name="dokan_pastel_mint_bg">#E4F5EC</color>
-    <color name="dokan_pastel_mint_fg">#1F6B43</color>
-    <color name="dokan_pastel_peach_bg">#FCEBE6</color>
-    <color name="dokan_pastel_peach_fg">#9E3A2B</color>
-    <color name="dokan_pastel_teal_bg">#E3F3F5</color>
-    <color name="dokan_pastel_teal_fg">#176168</color>
-    <color name="dokan_pastel_sky_bg">#E6F1FC</color>
-    <color name="dokan_pastel_sky_fg">#1D548A</color>
-    <color name="dokan_pastel_lavender_bg">#F1ECFC</color>
-    <color name="dokan_pastel_lavender_fg">#5B3E96</color>
-    <color name="dokan_pastel_olive_bg">#EFF4E2</color>
-    <color name="dokan_pastel_olive_fg">#4B5E1E</color>
-    <color name="dokan_pastel_slate_bg">#ECEFF2</color>
-    <color name="dokan_pastel_slate_fg">#444C56</color>
-
-    <!-- Scrim & Viewfinder Scanner (tetap gelap agar kontras tinggi saat memindai) -->
-    <color name="dokan_scrim">#991C1917</color>
-    <color name="dokan_scanner_bg">#181615</color>
-    <color name="dokan_scanner_surface">#262321</color>
-    <color name="dokan_scanner_border">#4A4643</color>
-    <color name="dokan_scanner_text">#F3EFED</color>
-    <color name="dokan_scanner_accent">#FFB4A3</color>
+    <color name="dokan_text">#0F172A</color>
+    <color name="dokan_muted">#52637A</color>
+    <color name="dokan_muted_on_soft">#475569</color>
+    <color name="dokan_danger">#B91C1C</color>
+    <color name="dokan_danger_on_bg">#B91C1C</color>
+    <color name="dokan_danger_bg">#FEF2F2</color>
+    <color name="dokan_success">#166534</color>
+    <color name="dokan_success_bg">#F0FDF4</color>
+    <color name="dokan_warning">#92400E</color>
+    <color name="dokan_warning_bg">#FFF7ED</color>
+    <color name="dokan_pastel_amber_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_amber_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_mint_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_mint_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_peach_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_peach_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_teal_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_teal_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_sky_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_sky_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_lavender_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_lavender_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_olive_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_olive_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_pastel_slate_bg">@color/dokan_panel_soft</color>
+    <color name="dokan_pastel_slate_fg">@color/dokan_muted_on_soft</color>
+    <color name="dokan_scrim">#990B1220</color>
+    <color name="dokan_scanner_bg">#0B1220</color>
+    <color name="dokan_scanner_surface">#111C2F</color>
+    <color name="dokan_scanner_border">#33455F</color>
+    <color name="dokan_scanner_text">#F1F5F9</color>
+    <color name="dokan_scanner_accent">#9CC2FF</color>
 
     <!-- Alias kompatibilitas legacy kasa_* -> Dokan Light -->
     <color name="kasa_bg_canvas">@color/dokan_surface</color>

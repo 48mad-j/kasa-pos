@@ -140,6 +140,45 @@ public class StressAndRegressionTest {
     // =========================================================================
 
     @Test
+    public void catalogBeyond250_preservesCartAndFindsMiddleOfNameAndBarcode() {
+        String now = fakeTime.nowUtcIso8601();
+        List<ProductEntity> products = new ArrayList<>();
+        List<ProductUnitEntity> units = new ArrayList<>();
+        for (int i = 0; i < 252; i++) {
+            String id = UuidGenerator.nextUuidV4();
+            ProductEntity product = new ProductEntity(id, store.storeId,
+                    i == 251 ? "Zaitun Indomie" : "Barang " + i, 1000L, 2000L);
+            product.barcode = "000100" + i;
+            product.stockQty = i == 250 ? 0 : i == 251 ? 2 : 40;
+            product.minStock = 5;
+            product.updatedAt = now;
+            products.add(product);
+            ProductUnitEntity unit = new ProductUnitEntity(UuidGenerator.nextUuidV4(), id, "Pcs", 1, 2000L, true);
+            unit.updatedAt = now;
+            units.add(unit);
+        }
+        var dao = db.productDao();
+        dao.insertProducts(products);
+        dao.insertUnits(units);
+        List<ProductWithUnits> all = dao.activeCatalog(store.storeId);
+        assertEquals(252, all.size());
+        assertEquals(1, all.stream().filter(p -> p.product.stockQty == 0).count());
+        assertEquals(1, all.stream().filter(p -> p.product.stockQty > 0 && p.product.stockQty <= p.product.minStock).count());
+        var match = dao.searchProductsWithUnitsFts(store.storeId, "DOMI", -1);
+        assertEquals(1, match.size());
+        assertEquals("000100251", match.get(0).product.barcode);
+        assertEquals(1, dao.searchProductsFts(store.storeId, "100251", -1).size());
+        CartManager cart = new CartManager();
+        assertTrue(cart.addItem(match.get(0).product, match.get(0).getBaseUnitEntry(), 1).success);
+        Map<String, ProductWithUnits> catalog = new HashMap<>();
+        for (ProductWithUnits p : all) catalog.put(p.product.productId, p);
+        assertEquals(0, cart.reconcileWithCatalog(catalog));
+        assertEquals(2000L, cart.getState().getTotalAmount());
+        assertEquals(1, dao.searchProductsFts(store.storeId, "indom", -1).size());
+        assertTrue(dao.searchProductsFts("other-store", "domi", -1).isEmpty());
+    }
+
+    @Test
     public void stress_highVolumeCatalog2000Products_fts4Search_chunkedQuery_andFastBackupRestore() {
         final int productCount = 2000;
         List<ProductEntity> products = new ArrayList<>(productCount);

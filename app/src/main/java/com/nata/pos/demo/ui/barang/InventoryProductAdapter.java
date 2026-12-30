@@ -171,9 +171,13 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
                 holder.tvBadge.setBackgroundResource(R.drawable.bg_badge_warning);
                 holder.tvBadge.setTextColor(ctx.getColor(R.color.dokan_warning));
                 progressColor = ctx.getColor(R.color.dokan_warning);
-            } else if (exp == InventoryRepository.ExpiryStatus.EXPIRED
-                    || exp == InventoryRepository.ExpiryStatus.NEAR_EXPIRY) {
-                holder.tvBadge.setText("Segera exp");
+            } else if (exp == InventoryRepository.ExpiryStatus.EXPIRED) {
+                holder.tvBadge.setText("Kedaluwarsa");
+                holder.tvBadge.setBackgroundResource(R.drawable.bg_badge_danger);
+                holder.tvBadge.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
+                progressColor = ctx.getColor(R.color.dokan_danger);
+            } else if (exp == InventoryRepository.ExpiryStatus.NEAR_EXPIRY) {
+                holder.tvBadge.setText("≤ 30 hari");
                 holder.tvBadge.setBackgroundResource(R.drawable.bg_badge_warning);
                 holder.tvBadge.setTextColor(ctx.getColor(R.color.dokan_warning));
                 progressColor = ctx.getColor(R.color.dokan_warning);

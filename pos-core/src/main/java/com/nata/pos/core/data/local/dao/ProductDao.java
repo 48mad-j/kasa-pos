@@ -140,7 +140,10 @@ public abstract class ProductDao {
         return findByBarcodeExact(storeId, barcode.trim());
     }
 
-    /** Pencarian FTS4 super cepat (< 100ms) hanya untuk produk aktif toko. */
+    public List<ProductWithUnits> activeCatalog(@NonNull String storeId) {
+        return attachUnits(getActiveProducts(storeId));
+    }
+
     @NonNull
     public List<ProductEntity> searchProductsFts(
             @NonNull String storeId,
@@ -153,20 +156,16 @@ public abstract class ProductDao {
         if (ftsQuery.isEmpty()) {
             return Collections.emptyList();
         }
-        String escapedPrefix = rawQuery.trim().toLowerCase(Locale.ROOT)
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_") + "%";
-        String sql = "SELECT p.* "
-                + "FROM products_fts "
-                + "INNER JOIN products p ON p.product_id = products_fts.product_id "
-                + "WHERE products_fts MATCH ? "
-                + "  AND p.store_id = ? "
-                + "  AND p.is_archived = 0 "
-                + "ORDER BY CASE WHEN LOWER(p.name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, p.name ASC "
-                + "LIMIT ?";
-        return searchProductsFtsRaw(
-                new SimpleSQLiteQuery(sql, new Object[]{ftsQuery, storeId, escapedPrefix, limit}));
+        String term = rawQuery.trim().toLowerCase(Locale.ROOT);
+        String sql = "SELECT p.* FROM products p "
+                + "WHERE p.store_id = ? AND p.is_archived = 0 AND ("
+                + "p.rowid IN (SELECT docid FROM products_fts WHERE products_fts MATCH ?) "
+                + "OR instr(lower(p.name), ?) > 0 OR instr(lower(p.category), ?) > 0 "
+                + "OR instr(lower(p.barcode), ?) > 0) "
+                + "ORDER BY CASE WHEN p.barcode = ? THEN 0 "
+                + "WHEN instr(lower(p.name), ?) = 1 THEN 1 ELSE 2 END, p.name ASC LIMIT ?";
+        return searchProductsFtsRaw(new SimpleSQLiteQuery(sql,
+                new Object[]{storeId, ftsQuery, term, term, term, rawQuery.trim(), term, limit}));
     }
 
     @NonNull

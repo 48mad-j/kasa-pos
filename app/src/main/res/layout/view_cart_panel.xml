@@ -668,7 +668,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="16dp"
-                    android:text="Selesaikan &amp; cetak struk" />
+                    android:text="Selesaikan pembayaran" />
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

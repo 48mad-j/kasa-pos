@@ -43,6 +43,7 @@ import com.nata.pos.core.util.ChunkedQuery;
 import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.common.ReceiptPrinter;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 
 import java.util.ArrayList;
@@ -62,6 +63,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class TransaksiFragment extends Fragment {
     private PosAppViewModel viewModel;
+    private final ReceiptPrinter printer = new ReceiptPrinter(this);
 
     private TextView tvRolePill;
     private MaterialButton btnModeHistory;
@@ -483,10 +485,7 @@ public class TransaksiFragment extends Fragment {
         tvMeta.setText("Status: " + detail.transaction.status
                 + " · ESC/POS (" + detail.store.paperSize + "mm): " + escPos.length + " bytes");
 
-        root.findViewById(R.id.btnDetailReprint).setOnClickListener(v ->
-                Toast.makeText(requireContext(),
-                        "Payload cetak ulang ESC/POS " + detail.store.paperSize + "mm (" + escPos.length + " bytes) siap.",
-                        Toast.LENGTH_SHORT).show());
+        root.findViewById(R.id.btnDetailReprint).setOnClickListener(v -> printer.send(v, viewModel, escPos));
         root.findViewById(R.id.btnDetailShareWa).setOnClickListener(v ->
                 shareText("Struk " + detail.transaction.invoiceNo, waReceipt));
 
@@ -740,11 +739,8 @@ public class TransaksiFragment extends Fragment {
         });
 
         view.findViewById(R.id.btnKasbonPrintProof).setOnClickListener(v -> {
-            TransactionRepository.KasbonWithDetails k = currentHolder[0];
-            byte[] escPos = KasbonReceiptFormatter.buildEscPosBytes(store, k, null, null);
-            Toast.makeText(requireContext(),
-                    "Bukti Bayar Kasbon ESC/POS (" + escPos.length + " bytes) siap cetak.",
-                    Toast.LENGTH_SHORT).show();
+            byte[] escPos = KasbonReceiptFormatter.buildEscPosBytes(store, currentHolder[0], null, null);
+            printer.send(v, viewModel, escPos);
         });
 
         view.findViewById(R.id.btnKasbonShareWa).setOnClickListener(v -> {

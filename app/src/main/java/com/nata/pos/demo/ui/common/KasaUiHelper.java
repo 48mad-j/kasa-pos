@@ -12,30 +12,12 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.nata.pos.demo.R;
 
-/**
- * Helper gaya komponen UI dinamis Dokan (Chip filter pill & palet pastel produk/pelanggan).
- */
 public final class KasaUiHelper {
-    private static final int[][] PASTEL_PAIRS = {
-        {R.color.dokan_pastel_amber_bg, R.color.dokan_pastel_amber_fg},
-        {R.color.dokan_pastel_mint_bg, R.color.dokan_pastel_mint_fg},
-        {R.color.dokan_pastel_peach_bg, R.color.dokan_pastel_peach_fg},
-        {R.color.dokan_pastel_teal_bg, R.color.dokan_pastel_teal_fg},
-        {R.color.dokan_pastel_sky_bg, R.color.dokan_pastel_sky_fg},
-        {R.color.dokan_pastel_lavender_bg, R.color.dokan_pastel_lavender_fg},
-        {R.color.dokan_pastel_olive_bg, R.color.dokan_pastel_olive_fg},
-        {R.color.dokan_pastel_slate_bg, R.color.dokan_pastel_slate_fg}
-    };
-
     private KasaUiHelper() {}
 
     @NonNull
     public static int[] resolvePastelPair(@NonNull Context context, @NonNull String seed) {
-        int idx = Math.abs(seed.hashCode()) % PASTEL_PAIRS.length;
-        return new int[]{
-            context.getColor(PASTEL_PAIRS[idx][0]),
-            context.getColor(PASTEL_PAIRS[idx][1])
-        };
+        return new int[]{context.getColor(R.color.dokan_panel_soft), context.getColor(R.color.dokan_muted_on_soft)};
     }
 
     @NonNull
@@ -50,7 +32,7 @@ public final class KasaUiHelper {
         chip.setEnsureMinTouchTargetSize(true);
         chip.setChipMinHeight(38f * density);
         chip.setShapeAppearanceModel(
-                ShapeAppearanceModel.builder().setAllCornerSizes(999f * density).build());
+                ShapeAppearanceModel.builder().setAllCornerSizes(10f * density).build());
         chip.setChipStrokeWidth(density);
         chip.setTextSize(13f);
         chip.setTypeface(ResourcesCompat.getFont(context, R.font.open_sans_semibold));

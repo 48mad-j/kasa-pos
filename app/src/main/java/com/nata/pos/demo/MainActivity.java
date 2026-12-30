@@ -63,10 +63,10 @@ public class MainActivity extends AppCompatActivity {
         {"Ganti shift PIN & pemulihan inline", "Pilih peran Master atau Kasir lalu ketuk 4 digit PIN. Salah 5 kali mengunci keypad 30 detik; lupa PIN Master dipulihkan langsung tanpa internet."},
         {"Kasir cepat: Tunai dan Catat Kasbon", "Gunakan segmented toggle Penjualan Tunai atau Catat Kasbon di atas katalog, cari lewat FTS4, dan sesuaikan jumlah langsung dengan stepper inline."},
         {"Multi-satuan langsung di baris produk", "Produk eceran dan grosir (seperti Botol dan Dus) menampilkan tombol satuan langsung di katalog tanpa membuka dialog tambahan."},
-        {"Scanner barcode jeda 2 detik (FR-05)", "Ikon Scan di header membuka viewfinder dengan proteksi anti-dobel-scan 2 detik dan ringkasan keranjang aktif."},
+        {"Pindai barcode", "Ketuk ikon barcode, lalu arahkan kamera ke satu barang. Anda juga bisa mengetik kode atau memakai pemindai eksternal."},
         {"Checkout Bottom Sheet & uang cepat", "Ketuk Sticky Cart Bar untuk membuka sheet checkout: pilih Tunai dengan chip uang cepat, Transfer, QRIS Statis Offline, atau Kasbon."},
         {"Barang, stok tipis, dan FAB tambah", "Saring Semua, Stok Tipis, atau Expired dalam 1 ketuk, lihat status stok jelas, lalu tambah barang baru lewat tombol + di sudut kanan bawah."},
-        {"Daftar kulakan & impor massal CSV", "Buka Kulakan untuk melihat barang menipis, estimasi modal, kirim pesan WA supplier, dan catat restock massal sekaligus."},
+        {"Kulakan dan impor barang", "Buka Kulakan untuk melihat stok yang menipis. Untuk menambah banyak barang, pilih ikon impor di tab Barang lalu pilih CSV atau Excel (.xlsx)."},
         {"Riwayat transaksi & buku kasbon", "Beralih cepat antara Riwayat Transaksi dan Buku Kasbon. Catat cicilan atau Bayar Lunas dengan bukti cetak ESC/POS dan kirim WA."},
         {"Hub Profil Master 3 kolom", "Pantau Omzet, Laba Bersih Akrual, dan Kasbon di bagian atas, lalu buka seluruh menu pengaturan toko, printer, backup DB v3, dan tema Terang/Gelap."}
     };
@@ -146,6 +146,9 @@ public class MainActivity extends AppCompatActivity {
         AppCompatDelegate.setDefaultNightMode(getThemeMode(this));
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        }
         setContentView(R.layout.activity_main);
 
         topAppBar = findViewById(R.id.topAppBar);
@@ -275,13 +278,15 @@ public class MainActivity extends AppCompatActivity {
                     topAppBar.getPaddingBottom());
 
             boolean keyboardVisible = ime.bottom > sys.bottom;
+            // Older Android versions resize the window before dispatching insets.
+            int keyboardSpace = android.os.Build.VERSION.SDK_INT >= 30 ? ime.bottom : 0;
             if (isRail) {
                 bottomNavContainer.setPadding(
                         sys.left,
                         bottomNavBaseTop + sys.top,
                         bottomNavContainer.getPaddingRight(),
                         bottomNavBaseBottom + sys.bottom);
-                fragmentContainer.setPadding(0, 0, sys.right, keyboardVisible ? ime.bottom : sys.bottom);
+                fragmentContainer.setPadding(0, 0, sys.right, Math.max(keyboardSpace, sys.bottom));
             } else {
                 bottomNavContainer.setPadding(
                         bottomNavContainer.getPaddingLeft(),
@@ -289,12 +294,10 @@ public class MainActivity extends AppCompatActivity {
                         bottomNavContainer.getPaddingRight(),
                         keyboardVisible ? 0 : (bottomNavBaseBottom + sys.bottom));
                 if (topAppBar.getVisibility() != View.VISIBLE) {
-                    fragmentContainer.setPadding(0, 0, 0, Math.max(sys.bottom, ime.bottom));
+                    fragmentContainer.setPadding(0, 0, 0, Math.max(sys.bottom, keyboardSpace));
                 } else {
-                    int navHeight = bottomNavContainer.getVisibility() == View.VISIBLE
-                            ? bottomNavContainer.getHeight() : 0;
-                    int extraIme = keyboardVisible ? Math.max(0, ime.bottom - navHeight) : 0;
-                    fragmentContainer.setPadding(0, 0, 0, extraIme);
+                    bottomNavContainer.setVisibility(keyboardVisible ? View.GONE : View.VISIBLE);
+                    fragmentContainer.setPadding(0, 0, 0, keyboardSpace);
                 }
             }
             return insets;

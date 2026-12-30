@@ -12,67 +12,57 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Header Viewfinder -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingVertical="14dp">
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_dokan_scanner_frame"
-                android:fontFamily="@font/open_sans_semibold"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="5dp"
-                android:text="Scan Aktif · Jeda 2 dtk"
-                android:textColor="@color/dokan_scanner_accent"
-                android:textSize="12sp" />
-
-            <View
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Scan barcode"
+                android:textColor="@color/dokan_scanner_text"
+                android:fontFamily="@font/open_sans_semibold"
+                android:textSize="17sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnScannerFlash"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
-                android:layout_height="@dimen/touch_target_min"
-                android:minHeight="@dimen/touch_target_min"
-                android:text="Flash"
-                android:textAllCaps="false"
-                android:textColor="@color/dokan_scanner_text"
-                android:textSize="13sp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Lampu"
+                android:visibility="gone"
+                android:textColor="@color/dokan_scanner_accent"
                 app:icon="@drawable/ic_flash"
                 app:iconTint="@color/dokan_scanner_accent" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCloseScanner"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Tutup"
+                android:textColor="@color/dokan_scanner_text" />
         </LinearLayout>
 
-        <!-- Frame Viewfinder Datar tanpa gradien/glow -->
+        <androidx.camera.view.PreviewView
+            android:id="@+id/cameraPreview"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            app:implementationMode="compatible"
+            app:scaleType="fitCenter" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-            android:background="@drawable/bg_dokan_scanner_frame"
-            android:gravity="center"
             android:orientation="vertical"
-            android:padding="20dp">
-
-            <ImageView
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_barcode"
-                app:tint="@color/dokan_scanner_accent" />
-
-            <View
-                android:layout_width="160dp"
-                android:layout_height="2dp"
-                android:layout_marginTop="10dp"
-                android:background="@color/dokan_scanner_accent" />
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingBottom="10dp">
 
             <TextView
                 android:id="@+id/tvScannerStatus"
@@ -80,7 +70,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:gravity="center"
-                android:text="Arahkan scanner HID atau ketik kode barcode lalu tekan Scan"
+                android:accessibilityLiveRegion="polite"
+                android:text="Menyiapkan kamera…"
                 android:textColor="@color/dokan_scanner_text"
                 android:textSize="13sp" />
 
@@ -120,8 +111,8 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Laci Keranjang Live di bagian bawah -->
         <LinearLayout
+            android:id="@+id/scannerCart"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
@@ -145,7 +136,7 @@
                     android:fontFamily="@font/open_sans_semibold"
                     android:fontFeatureSettings="tnum"
                     android:maxLines="1"
-                    android:text="Keranjang Live: 0 item"
+                    android:text="0 item"
                     android:textColor="@color/dokan_muted"
                     android:textSize="13sp" />
 

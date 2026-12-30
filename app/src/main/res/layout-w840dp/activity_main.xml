@@ -105,12 +105,11 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:background="@drawable/bg_badge_success"
                             android:fontFamily="@font/open_sans_semibold"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="2dp"
-                            android:text="Offline lokal"
-                            android:textColor="@color/dokan_success"
+                            android:text="Offline"
+                            android:textColor="@color/dokan_muted"
                             android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
