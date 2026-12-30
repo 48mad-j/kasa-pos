@@ -1,117 +1,132 @@
-# NATA POS — Paket Ekspor Java Android Studio (`:pos-core` + `:app`)
+# KASA POS (Android Native Java)
 
-Paket proyek mandiri siap pindah (**Android Studio + Gradle + Java 17**) yang mengekspor 100% aturan bisnis, skema database lokal optimal, logika kasir ACID, RBAC 2 Role, Laporan Laba/Rugi Akrual, dan Design System Biru Solid dari **NATA POS** ke ekosistem **Android Native Java**.
-
-Folder ini sengaja diletakkan di luar proyek Flutter `Nata-pos` agar Anda bisa:
-1. **Membukanya langsung di Android Studio** sebagai proyek baru yang langsung bisa di-build & dijalankan (`:app`).
-2. **Menempelkan modul `:pos-core`** (Android Library) langsung ke proyek aplikasi kasir Java Anda yang sudah ada tanpa perlu menulis ulang logika kasir, database, atau aturan bisnis.
+Aplikasi kasir (Point of Sale) offline-first untuk warung dan toko ritel berbasis **Android Native Java 17**, **AndroidX Room (`2.7.1`)**, **SQLite WAL + FTS4**, dan **Material 3** (mendukung tema Terang, Gelap, dan mengikuti sistem). Proyek ini terdiri dari dua modul Gradle: `:pos-core` (pustaka logika bisnis & database lokal) dan `:app` (aplikasi Android lengkap).
 
 ---
 
-## 1. Pilihan Skema Database Paling Optimal untuk Android Java
+## 1. Fitur Utama
 
-Skema yang dipilih dan diimplementasikan di `:pos-core` adalah:
-**AndroidX Room (`2.7.1`) + SQLite WAL (`WRITE_AHEAD_LOGGING`) + Virtual Table FTS4 Native Android (`products_fts`, tokenizer `unicode61`) + 4 Trigger Sinkronisasi Otomatis + Partial Unique Index Barcode Aktif.**
+### Keamanan Mode 1 Pemilik (PIN 4 Digit & Sidik Jari)
+- **Setup Awal 2 Langkah:** Atur identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari, paket operasional, serta pertanyaan pemulihan offline.
+- **Kunci Layar Opsional:** Aktif secara default saat aplikasi dibuka, dan dapat dimatikan atau dinyalakan kapan saja di menu **Profil > Keamanan**. Jika dimatikan, aplikasi langsung masuk ke Meja Kasir tanpa layar kunci.
+- **PIN 4 Digit + Sidik Jari:** PIN di-hash lokal menggunakan Salted SHA-256 (`PinHasher`) dengan proteksi lockout 30 detik setelah 5 kali percobaan salah. Buka kunci menggunakan sidik jari memakai `androidx.biometric:biometric:1.1.0` (`BiometricPrompt`) dengan tombol fallback **Gunakan PIN**, ditambah pemulihan PIN offline menggunakan pertanyaan keamanan.
 
-Mengapa ini pilihan paling optimal untuk Android Java POS (dibanding `SQLiteOpenHelper` mentah, FTS5 yang butuh `.so` tambahan di Android OEM, atau ORM lama seperti Realm/ObjectBox)?
-- **Validasi SQL saat compile-time:** Kesalahan nama kolom/tabel langsung ketahuan saat build Gradle (bukan crash di kasir saat runtime).
-- **ACID Transaction native (`db.runInTransaction`):** Checkout multi-satuan, potong stok, simpan HPP Snapshot, catat audit log, dan buat piutang Kasbon dijamin 100% atomik (sukses semua atau rollback total).
-- **Pencarian Autocomplete `< 100ms` 100% Kompatibel Semua HP Android:** Virtual Table **FTS4 (`unicode61`)** tersedia bawaan di `/system/lib64/libsqlite.so` semua perangkat Android (API 26–36+) tanpa menambah ukuran APK, dilengkapi 4 trigger SQLite otomatis untuk indeks produk aktif & penghapusan arsip (`is_archived = 1`).
-- **Anti-Overflow & Anti-Crash SQLite:**
-  - Seluruh nominal uang Rupiah memakai **`long` (64-bit INTEGER)** — DILARANG `double`/`float`.
-  - Seluruh query `IN (...)` otomatis dipecah per 500 item lewat `ChunkedQuery.fetchInChunks` agar tidak pernah menabrak batas `SQLITE_MAX_VARIABLE_NUMBER = 999`.
-  - Nomor struk harian memakai urutan `LENGTH(invoice_no) DESC, invoice_no DESC LIMIT 1` agar aman melewati transaksi ke-`10000+`.
-- **Standar Resmi Android Jetpack:** Mendukung `LiveData` untuk MVVM Java, zero native bloat, dan schema JSON terekspor otomatis di `pos-core/schemas/`.
+### Meja Kasir Cepat & Multi-Satuan
+- Beralih cepat antara mode **Penjualan Tunai** dan **Catat Kasbon**.
+- Pencarian produk instan berbasis **SQLite FTS4** (`unicode61`) serta rel akses cepat **Sering dibeli**.
+- Pilihan satuan ganda (eceran/grosir seperti Pcs & Dus) langsung di baris katalog tanpa dialog berantai.
+- Scanner barcode dengan jeda proteksi anti-dobel-scan **2 detik** (`BarcodeDebouncer`, FR-05).
+- Checkout Bottom Sheet dengan metode **Tunai** (chip uang cepat), **Transfer**, **QRIS Statis Offline**, dan **Kasbon**, diskon per item maupun per nota, serta cetak struk **ESC/POS 58mm/80mm** dan kirim struk ke **WhatsApp**.
 
-Detail lengkap ada di [`docs/ERD_SCHEMA_JAVA.md`](docs/ERD_SCHEMA_JAVA.md) dan DDL SQLite murni ada di [`docs/schema_sqlite.sql`](docs/schema_sqlite.sql).
+### Buku Stok, Kulakan, & Impor CSV
+- Filter cepat stok (**Habis**, **Stok Tipis**, **Expired**, **Aktif**, dan **Arsip**) lengkap dengan badge jumlah stok kritis pada navigasi tab **Barang**.
+- Pengarsipan produk non-destruktif (`is_archived = 1`) yang membebaskan barcode produk lama melalui partial unique index.
+- Daftar **Kulakan** otomatis untuk barang menipis lengkap dengan estimasi modal, kirim pesan ke supplier via WhatsApp, catat restock massal, dan impor produk via CSV.
+- Seluruh perubahan stok dan harga tercatat pada log audit (`stock_price_logs`, BR-02).
+
+### Riwayat Transaksi & Buku Kasbon
+- Pembatalan transaksi (**Void**) secara atomik tanpa hard-delete: status nota berubah menjadi `VOID`, stok dikembalikan otomatis (`VOID_RESTORE`), dan piutang kasbon terkait ikut di-void.
+- Pencatatan cicilan dan pelunasan kasbon dengan tombol nominal cepat serta bukti cetak ESC/POS dan kirim WhatsApp.
+
+### Hub Profil, Laba/Rugi Akrual, & Backup Lokal
+- Ringkasan **Omzet**, **Laba Bersih Akrual** (dihitung dari HPP Snapshot pada saat checkout), dan **Piutang Kasbon** terpisah, dilengkapi grafik laba mingguan serta ekspor **PDF** dan **CSV/Excel 3-Sheet**.
+- Pengaturan identitas toko (termasuk unggah logo & gambar QRIS statis lokal), keamanan (kunci layar, sidik jari, ubah PIN), template struk 58mm/80mm dengan pratinjau langsung, perangkat printer Bluetooth, backup/restore lokal JSON skema DB v3 dalam 1 transaksi ACID, reset data toko, log diagnostik, tema Terang/Gelap/Sistem, skala teks (`1.0x`/`1.12x`), dan panduan 10 langkah.
+
+### Tata Letak Adaptif 3 Breakpoint
+- **Ponsel (`< 600dp`):** Navigasi bawah (`BottomNavigationView`), bottom sheet checkout, dan sub-halaman penuh di Profil.
+- **Tablet (`>= 600dp`, `layout-sw600dp`):** Split-pane pada Layar Kunci, Meja Kasir (katalog + keranjang live), Riwayat/Kasbon (Master-Detail 50/50), dan Profil (Master-Detail 44/56).
+- **Layar Lebar (`>= 840dp`, `layout-w840dp`):** Rail navigasi samping (`NavigationRailView`) dengan ruang kerja penuh.
 
 ---
 
-## 2. Struktur Folder Paket Ekspor
+## 2. Arsitektur Database Lokal (`:pos-core`)
+
+Modul `:pos-core` memakai **AndroidX Room (`2.7.1`)** di atas SQLite mode **WAL (`WRITE_AHEAD_LOGGING`)** dengan **Virtual Table FTS4** (`products_fts`, tokenizer `unicode61`), 4 trigger sinkronisasi FTS4 otomatis, dan partial unique index barcode aktif:
+
+- **100% Offline-First & ACID:** Seluruh checkout, void, pelunasan kasbon, dan restore backup dijalankan di dalam `db.runInTransaction(...)`.
+- **Tipe Data Aman:** Nominal Rupiah selalu `long` (64-bit INTEGER), stok selalu `int` dalam satuan dasar (`baseUnit`), dan primary key memakai UUID v4 (`UuidGenerator`).
+- **Anti-Crash & Anti-Overflow:** Query `IN (...)` otomatis dipecah per 500 ID melalui `ChunkedQuery.fetchInChunks`, dan penomoran struk harian memakai urutan `LENGTH(invoice_no) DESC, invoice_no DESC LIMIT 1` agar aman melewati transaksi ke-`10000+`.
+- **Skema Terekspor:** Definisi skema Room v3 tersimpan di [`pos-core/schemas/`](pos-core/schemas/com.nata.pos.core.data.local.PosDatabase/3.json), dengan dokumentasi ERD di [`docs/ERD_SCHEMA_JAVA.md`](docs/ERD_SCHEMA_JAVA.md) dan DDL SQLite di [`docs/schema_sqlite.sql`](docs/schema_sqlite.sql).
+
+---
+
+## 3. Struktur Proyek
 
 ```text
-nata-pos-java-export/
-├── settings.gradle                     # Memuat :pos-core dan :app
-├── build.gradle                        # AGP 9.3.1 (Java 17, compileSdk 36, minSdk 26)
+kasa-pos/
+├── settings.gradle                     # Memuat modul :pos-core dan :app
+├── build.gradle                        # Android Gradle Plugin 9.3.1
 ├── gradlew / gradlew.bat               # Gradle Wrapper 9.5.0
-├── pos-core/                           # <--- MODUL LIBRARY SIAP PINDAH KE PROYEK JAVA LAIN
-│   ├── build.gradle                    # com.android.library (Room, LiveData, Gson, JUnit, Robolectric)
+├── pos-core/                           # Modul Android Library (logika bisnis & Room SQLite)
+│   ├── build.gradle                    # Room 2.7.1, LiveData 2.8.7, Gson 2.11.0, Robolectric 4.14.1
+│   ├── schemas/                        # Ekspor skema Room DB v3
 │   └── src/
 │       ├── main/java/com/nata/pos/core/
-│       │   ├── constants/PosConstants.java
-│       │   ├── util/                   # CurrencyFormatter, UnitConverter, PinHasher, ChunkedQuery, UuidGenerator, TimeProvider
-│       │   ├── domain/                 # CartManager, RbacGuard, BarcodeDebouncer, AppTab, UnauthorizedRoleException
-│       │   ├── data/local/
-│       │   │   ├── PosDatabase.java    # Room v3 + WAL + FTS4 + 4 Trigger + Partial Index
-│       │   │   ├── entity/             # 11 Entity ERD lengkap (UUID v4, FK RESTRICT)
-│       │   │   ├── model/              # ProductWithUnits
-│       │   │   └── dao/                # 8 DAO lengkap (FTS4 RawQuery, Invoice anti-overflow)
+│       │   ├── constants/              # PosConstants (termasuk APP_LOCK_ENABLED & BIOMETRIC_ENABLED)
+│       │   ├── util/                   # CurrencyFormatter, UnitConverter, PinHasher, ChunkedQuery, CsvParser, UuidGenerator, TimeProvider
+│       │   ├── domain/                 # CartManager, BarcodeDebouncer, AppTab, RbacGuard
+│       │   ├── data/local/             # PosDatabase (WAL + FTS4 + 4 Trigger), 11 Entity, 8 DAO
 │       │   ├── data/repository/        # AuthRepository, InventoryRepository, CheckoutRepository, TransactionRepository
 │       │   └── service/                # ReceiptFormatter, KasbonReceiptFormatter, KulakanFormatter, ProfitLossReportService, LocalBackupService
 │       └── test/java/com/nata/pos/core/
 │           ├── DomainAndUtilsTest.java
-│           └── PosDatabaseAndRepositoriesTest.java
-├── app/                                # Modul Starter Android Studio (Demo UI Material 3 Biru Solid)
+│           ├── PosDatabaseAndRepositoriesTest.java
+│           └── StressAndRegressionTest.java
+├── app/                                # Modul Aplikasi Android (:app)
+│   ├── build.gradle                    # Material 3 1.12.0, AppCompat 1.7.0, Biometric 1.1.0
 │   └── src/main/
-│       ├── java/com/nata/pos/demo/MainActivity.java
-│       └── res/                        # colors.xml, dimens.xml, themes.xml, activity_main.xml
-├── .agents/skills/pos-java-rules/SKILL.md  # Skill AI Agent untuk proyek Java baru Anda
+│       ├── AndroidManifest.xml         # Izin USE_BIOMETRIC & FileProvider
+│       ├── java/com/nata/pos/demo/
+│       │   ├── MainActivity.java       # Host navigasi 3 breakpoint, tema DayNight, skala teks, tur 10 langkah
+│       │   ├── PosAppViewModel.java    # Shared ViewModel, auto-masuk saat kunci nonaktif, state keranjang
+│       │   └── ui/
+│       │       ├── setup/              # SetupFragment (wizard 2 langkah)
+│       │       ├── auth/               # PinLoginFragment & BiometricAuthHelper
+│       │       ├── kasir/              # KasirFragment, KasirProductAdapter, CartItemAdapter
+│       │       ├── barang/             # BarangFragment, InventoryProductAdapter, KulakanAdapter
+│       │       ├── transaksi/          # TransaksiFragment, TransactionAdapter, KasbonAdapter
+│       │       ├── profil/             # ProfilFragment (Laba/Rugi, Identitas Toko, Keamanan, Struk, BT, Backup, Diagnostik)
+│       │       └── common/             # WeeklyBarChartView, ZigZagEdgeView, ReportPdfExporter, StoreMediaHelper, KasaDiagnosticsLog
+│       └── res/                        # Layout ponsel, layout-sw600dp, layout-w840dp, values, values-night, drawable
 └── docs/
-    ├── schema_sqlite.sql               # DDL SQLite murni (jika ingin inspeksi/migrasi)
-    ├── ERD_SCHEMA_JAVA.md              # Dokumentasi arsitektur & pemetaan tipe data
-    └── DESIGN_SYSTEM_ANDROID.md        # Panduan UI Biru Solid & Edge-to-Edge XML
+    ├── ERD_SCHEMA_JAVA.md              # Dokumentasi ERD & pemetaan tipe data Java
+    ├── schema_sqlite.sql               # DDL SQLite murni
+    ├── DESIGN_SYSTEM_ANDROID.md        # Panduan awal Material 3 Android
+    ├── REDESIGN_BUKU_KAS.md            # Dokumen eksplorasi desain
+    └── preview/                        # Pratinjau HTML/CSS/JS statis
 ```
 
 ---
 
-## 3. Cara Membuka Langsung di Android Studio
+## 4. Kebutuhan & Cara Menjalankan di Android Studio
 
-1. Buka **Android Studio** -> pilih **File -> Open**.
-2. Arahkan ke folder `nata-pos-java-export` ini lalu klik **OK**.
-3. Pastikan **Gradle JDK** menggunakan Java 17+ (Settings -> Build, Execution, Deployment -> Build Tools -> Gradle).
-4. Tunggu **Gradle Sync** selesai, lalu klik **Run (`:app`)** pada emulator/HP Android untuk melihat starter UI Biru Solid yang langsung menjalankan FTS4 + Checkout ACID + Laba Akrual.
+- **Android Studio** dengan **JDK 17+** (Gradle Wrapper `9.5.0`, AGP `9.3.1`).
+- **Android SDK:** `compileSdk 36`, `targetSdk 36`, `minSdk 26` (Android 8.0+).
 
----
-
-## 4. Cara Ekspor / Menempelkan `:pos-core` ke Proyek Aplikasi Kasir Java Lain
-
-### Opsi A — Import sebagai Submodul Gradle (Paling Direkomendasikan)
-1. Salin seluruh folder `pos-core/` ke dalam root folder proyek Android Studio Java Anda.
-2. Tambahkan di `settings.gradle` (atau `settings.gradle.kts`) proyek tujuan:
-   ```groovy
-   include(":pos-core")
-   ```
-3. Tambahkan dependensi di `app/build.gradle` proyek tujuan:
-   ```groovy
-   dependencies {
-       implementation project(":pos-core")
-   }
-   ```
-4. Pastikan `compileOptions` di `app/build.gradle` proyek tujuan memakai **Java 17** (`sourceCompatibility JavaVersion.VERSION_17`, `targetCompatibility JavaVersion.VERSION_17`) dan `minSdk >= 26`.
-5. Opsional: Salin folder `.agents/skills/pos-java-rules/` ke root proyek Java Anda agar AI Agent di proyek baru otomatis patuh pada seluruh aturan bisnis POS ini.
-
-### Opsi B — Salin Package Java Langsung ke Modul `:app` Proyek Tujuan
-Jika proyek tujuan hanya memiliki 1 modul `:app`:
-1. Salin isi `pos-core/src/main/java/com/nata/pos/core/` ke `app/src/main/java/com/nata/pos/core/` (lalu refactor package bila ingin memakai nama brand baru).
-2. Tambahkan dependensi berikut di `app/build.gradle`:
-   ```groovy
-   implementation "androidx.room:room-runtime:2.7.1"
-   annotationProcessor "androidx.room:room-compiler:2.7.1"
-   implementation "androidx.lifecycle:lifecycle-livedata:2.8.7"
-   implementation "com.google.code.gson:gson:2.11.0"
-   ```
-3. Salin token tema dari `app/src/main/res/values/{colors,dimens,themes}.xml` bila ingin memakai Design System Biru Solid.
+Langkah menjalankan:
+1. Clone repositori ini lalu buka di Android Studio melalui **File > Open**.
+2. Pastikan **Gradle JDK** menggunakan Java 17 atau lebih baru (**Settings > Build, Execution, Deployment > Build Tools > Gradle**).
+3. Tunggu proses **Gradle Sync** selesai, lalu jalankan konfigurasi **Run (`:app`)** pada perangkat Android atau emulator.
+4. Untuk menguji fitur **Sidik Jari** di emulator Android, daftarkan sidik jari terlebih dahulu lewat **Settings > Security > Fingerprint** di emulator, lalu kirim sentuhan sensor dari panel **Extended Controls > Fingerprint**.
 
 ---
 
-## 5. Perintah Verifikasi (CLI / Terminal)
+## 5. Menggunakan `:pos-core` di Proyek Android Java Lain
 
-Jalankan dari dalam folder `nata-pos-java-export`:
+1. Salin folder `pos-core/` ke root proyek Android Studio tujuan.
+2. Tambahkan `include(":pos-core")` pada `settings.gradle` (atau `settings.gradle.kts`).
+3. Tambahkan `implementation project(":pos-core")` di `app/build.gradle` proyek tujuan dengan `sourceCompatibility JavaVersion.VERSION_17`, `targetCompatibility JavaVersion.VERSION_17`, dan `minSdk >= 26`.
+
+---
+
+## 6. Perintah Verifikasi (CLI)
+
+Jalankan dari root folder proyek:
 
 ```powershell
-# Menjalankan seluruh unit test & tes integrasi Room SQLite + FTS4 + ACID
-.\gradlew.bat :pos-core:testDebugUnitTest
+# Menjalankan seluruh 36 unit test & tes integrasi Room SQLite + FTS4 + ACID (JUnit 4 + Robolectric)
+.\gradlew.bat :pos-core:testDebugUnitTest --no-daemon
 
-# Memastikan APK debug starter (:app) terkompilasi bersih
-.\gradlew.bat :app:assembleDebug
+# Membangun APK debug (:app)
+.\gradlew.bat :app:assembleDebug --no-daemon
 ```

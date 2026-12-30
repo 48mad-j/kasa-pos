@@ -39,9 +39,10 @@
                 android:fontFamily="@font/open_sans_semibold"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="3dp"
-                android:text="Master"
+                android:text="Pemilik"
                 android:textColor="@color/dokan_primary"
-                android:textSize="11sp" />
+                android:textSize="11sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Segmented Tab: Riwayat Transaksi | Buku Kasbon -->

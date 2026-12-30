@@ -24,7 +24,6 @@ import com.nata.pos.core.domain.BarcodeDebouncer;
 import com.nata.pos.core.domain.CartManager;
 import com.nata.pos.core.domain.CartMutationResult;
 import com.nata.pos.core.domain.CartState;
-import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.LocalBackupService;
 import com.nata.pos.core.service.ProfitLossReportService;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
@@ -80,6 +79,7 @@ public class PosAppViewModel extends AndroidViewModel {
     private final MutableLiveData<ScreenRoute> screenRoute = new MutableLiveData<>(ScreenRoute.LOADING);
     private final MutableLiveData<StoreEntity> currentStore = new MutableLiveData<>(null);
     private final MutableLiveData<UserEntity> currentUser = new MutableLiveData<>(null);
+    private final MutableLiveData<Boolean> appLockEnabled = new MutableLiveData<>(true);
     private final MutableLiveData<AppTab> selectedTab = new MutableLiveData<>(AppTab.KASIR);
     private final MutableLiveData<CartState> cartState = new MutableLiveData<>(cartManager.getState());
     private final MutableLiveData<Integer> dataVersion = new MutableLiveData<>(0);
@@ -175,6 +175,7 @@ public class PosAppViewModel extends AndroidViewModel {
     @NonNull public LiveData<ScreenRoute> getScreenRoute() { return screenRoute; }
     @NonNull public LiveData<StoreEntity> getCurrentStore() { return currentStore; }
     @NonNull public LiveData<UserEntity> getCurrentUser() { return currentUser; }
+    @NonNull public LiveData<Boolean> getAppLockEnabled() { return appLockEnabled; }
     @NonNull public LiveData<AppTab> getSelectedTab() { return selectedTab; }
     @NonNull public LiveData<CartState> getCartState() { return cartState; }
     @NonNull public LiveData<Integer> getDataVersion() { return dataVersion; }
@@ -187,6 +188,15 @@ public class PosAppViewModel extends AndroidViewModel {
     @Nullable
     public UserEntity getUserValue() {
         return currentUser.getValue();
+    }
+
+    public boolean isAppLockEnabledValue() {
+        Boolean value = appLockEnabled.getValue();
+        return value == null || value;
+    }
+
+    public void setAppLockEnabledInMemory(boolean enabled) {
+        updateLiveData(appLockEnabled, enabled);
     }
 
     @NonNull
@@ -205,6 +215,8 @@ public class PosAppViewModel extends AndroidViewModel {
     public void bootstrapRoute() {
         runIo(() -> {
             try {
+                boolean lockEnabled = authRepo.isAppLockEnabled();
+                appLockEnabled.postValue(lockEnabled);
                 StoreEntity store = database.storeDao().getPrimaryStore();
                 if (store == null) {
                     currentStore.postValue(null);
@@ -214,6 +226,15 @@ public class PosAppViewModel extends AndroidViewModel {
                     currentStore.postValue(store);
                     if (currentUser.getValue() != null) {
                         screenRoute.postValue(ScreenRoute.MAIN);
+                    } else if (!lockEnabled) {
+                        UserEntity owner = authRepo.getSingleOwnerAccount(store.storeId);
+                        if (owner != null) {
+                            currentUser.postValue(owner);
+                            selectedTab.postValue(AppTab.KASIR);
+                            screenRoute.postValue(ScreenRoute.MAIN);
+                        } else {
+                            screenRoute.postValue(ScreenRoute.PIN_LOGIN);
+                        }
                     } else {
                         screenRoute.postValue(ScreenRoute.PIN_LOGIN);
                     }
@@ -231,6 +252,18 @@ public class PosAppViewModel extends AndroidViewModel {
         updateLiveData(currentUser, null);
         clearCart();
         updateLiveData(screenRoute, ScreenRoute.PIN_LOGIN);
+    }
+
+    public void onStoreReadyAfterSetup(
+            @NonNull StoreEntity store,
+            @Nullable UserEntity owner,
+            boolean lockEnabled) {
+        updateLiveData(appLockEnabled, lockEnabled);
+        if (!lockEnabled && owner != null) {
+            onLoginSuccess(owner, store);
+        } else {
+            onStoreReadyForLogin(store);
+        }
     }
 
     public void onLoginSuccess(@NonNull UserEntity user, @NonNull StoreEntity store) {
@@ -251,6 +284,7 @@ public class PosAppViewModel extends AndroidViewModel {
 
     public void onStoreResetCompleted() {
         clearCart();
+        updateLiveData(appLockEnabled, true);
         updateLiveData(screenRoute, ScreenRoute.SETUP);
         updateLiveData(currentUser, null);
         updateLiveData(currentStore, null);
@@ -281,8 +315,7 @@ public class PosAppViewModel extends AndroidViewModel {
     }
 
     public boolean selectTab(@NonNull AppTab tab) {
-        UserEntity user = currentUser.getValue();
-        if (user == null || !RbacGuard.canAccessTab(user.role, tab)) {
+        if (currentUser.getValue() == null) {
             return false;
         }
         if (selectedTab.getValue() != tab) {

@@ -123,5 +123,7 @@ public final class PosConstants {
         public static final String SAVED_PRINTER_NAME = "saved_printer_name";
         public static final String SAVED_PRINTER_MAC = "saved_printer_mac";
         public static final String LAST_SYNC_AT = "last_sync_at";
+        public static final String APP_LOCK_ENABLED = "app_lock_enabled";
+        public static final String BIOMETRIC_ENABLED = "biometric_enabled";
     }
 }

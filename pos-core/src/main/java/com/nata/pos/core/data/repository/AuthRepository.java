@@ -240,6 +240,124 @@ public class AuthRepository {
         });
     }
 
+    /** Setup awal mode 1 user (pemilik tunggal) beserta preferensi kunci layar & sidik jari. */
+    @NonNull
+    public StoreEntity completeSingleUserSetup(
+            @NonNull String storeName,
+            @NonNull String ownerName,
+            @NonNull String securityPin,
+            @NonNull String recoveryQuestion,
+            @NonNull String recoveryAnswer,
+            @NonNull String planType,
+            boolean appLockEnabled,
+            boolean biometricEnabled) {
+        return db.runInTransaction(() -> {
+            StoreEntity store = completeFirstTimeSetup(
+                    storeName,
+                    ownerName,
+                    securityPin,
+                    recoveryQuestion,
+                    recoveryAnswer,
+                    planType,
+                    null,
+                    null);
+            String nowIso = timeProvider.nowUtcIso8601();
+            db.localSettingDao().upsert(new LocalSettingEntity(
+                    PosConstants.LocalSettingKeys.APP_LOCK_ENABLED,
+                    String.valueOf(appLockEnabled),
+                    nowIso));
+            db.localSettingDao().upsert(new LocalSettingEntity(
+                    PosConstants.LocalSettingKeys.BIOMETRIC_ENABLED,
+                    String.valueOf(appLockEnabled && biometricEnabled),
+                    nowIso));
+            return store;
+        });
+    }
+
+    /** Kunci layar aktif secara default agar toko tetap aman kecuali dimatikan pemilik di Profil. */
+    public boolean isAppLockEnabled() {
+        String raw = db.localSettingDao().getValue(PosConstants.LocalSettingKeys.APP_LOCK_ENABLED);
+        return raw == null || !"false".equalsIgnoreCase(raw.trim());
+    }
+
+    public void setAppLockEnabled(boolean enabled) {
+        String nowIso = timeProvider.nowUtcIso8601();
+        db.runInTransaction(() -> {
+            db.localSettingDao().upsert(new LocalSettingEntity(
+                    PosConstants.LocalSettingKeys.APP_LOCK_ENABLED,
+                    String.valueOf(enabled),
+                    nowIso));
+            if (!enabled) {
+                db.localSettingDao().upsert(new LocalSettingEntity(
+                        PosConstants.LocalSettingKeys.BIOMETRIC_ENABLED,
+                        "false",
+                        nowIso));
+            }
+        });
+    }
+
+    public boolean isBiometricEnabled() {
+        if (!isAppLockEnabled()) return false;
+        String raw = db.localSettingDao().getValue(PosConstants.LocalSettingKeys.BIOMETRIC_ENABLED);
+        return "true".equalsIgnoreCase(raw != null ? raw.trim() : "");
+    }
+
+    public void setBiometricEnabled(boolean enabled) {
+        String nowIso = timeProvider.nowUtcIso8601();
+        db.runInTransaction(() -> {
+            if (enabled) {
+                db.localSettingDao().upsert(new LocalSettingEntity(
+                        PosConstants.LocalSettingKeys.APP_LOCK_ENABLED,
+                        "true",
+                        nowIso));
+            }
+            db.localSettingDao().upsert(new LocalSettingEntity(
+                    PosConstants.LocalSettingKeys.BIOMETRIC_ENABLED,
+                    String.valueOf(enabled),
+                    nowIso));
+        });
+    }
+
+    /** Mengambil akun pemilik tunggal yang aktif pada toko lokal. */
+    @Nullable
+    public UserEntity getSingleOwnerAccount(@NonNull String storeId) {
+        List<UserEntity> masters = db.userDao().getActiveForStoreByRole(storeId, PosConstants.UserRole.MASTER);
+        if (!masters.isEmpty()) {
+            return masters.get(0);
+        }
+        List<UserEntity> active = db.userDao().getActiveForStore(storeId);
+        return active.isEmpty() ? null : active.get(0);
+    }
+
+    /** Membuka sesi pemilik tunggal setelah verifikasi sidik jari perangkat dinyatakan valid. */
+    @NonNull
+    public PinLoginResult unlockWithBiometric(@NonNull String storeId) {
+        return db.runInTransaction(() -> {
+            UserEntity owner = getSingleOwnerAccount(storeId);
+            if (owner == null) {
+                return PinLoginResult.fail(
+                        PinLoginFailureReason.USER_NOT_FOUND,
+                        "Akun pengguna tidak ditemukan.", 0, 0, null);
+            }
+            if (!owner.isActive) {
+                return PinLoginResult.fail(
+                        PinLoginFailureReason.USER_INACTIVE,
+                        "Akun pengguna tidak aktif.", 0, 0, null);
+            }
+            String nowIso = timeProvider.nowUtcIso8601();
+            String deviceId = getOrCreateDeviceId();
+            db.userDao().recordSuccessfulLogin(owner.userId, deviceId, nowIso);
+            UserEntity updated = db.userDao().getById(owner.userId);
+            StoreEntity store = db.storeDao().getById(owner.storeId);
+            if (updated == null || store == null) {
+                return PinLoginResult.fail(
+                        PinLoginFailureReason.USER_NOT_FOUND,
+                        "Data toko tidak ditemukan.", 0, 0, null);
+            }
+            return PinLoginResult.ok(updated, store);
+        });
+    }
+
     public int getRemainingLockoutSeconds(@NonNull UserEntity user) {
         Instant lockedUntil = TimeProvider.tryParseIso(user.lockedUntil);
         if (lockedUntil == null) return 0;

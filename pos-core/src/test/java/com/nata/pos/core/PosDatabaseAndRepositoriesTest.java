@@ -750,6 +750,46 @@ public class PosDatabaseAndRepositoriesTest {
         assertEquals(2, userSyncCount);  // updateCashierAccount + changeMasterPin
     }
 
+    @Test
+    public void singleUserSetup_appLockToggle_andBiometricUnlock() {
+        backupService.resetLocalStore(master.userId, master.role, "1234");
+
+        StoreEntity singleStore = authRepo.completeSingleUserSetup(
+                "Warung Tunggal",
+                "Bu Sari",
+                "4321",
+                "Nama hewan peliharaan?",
+                "Kiko",
+                PosConstants.PlanType.FREE,
+                true,
+                true);
+
+        List<UserEntity> users = db.userDao().getAllForStore(singleStore.storeId);
+        assertEquals(1, users.size());
+        assertEquals(PosConstants.UserRole.MASTER, users.get(0).role);
+        assertTrue(authRepo.isAppLockEnabled());
+        assertTrue(authRepo.isBiometricEnabled());
+
+        // Simulasikan gagal PIN 2x lalu buka pakai sidik jari -> failedAttempts kembali 0
+        UserEntity owner = authRepo.getSingleOwnerAccount(singleStore.storeId);
+        assertNotNull(owner);
+        authRepo.verifyPinLogin(owner.userId, "0000");
+        authRepo.verifyPinLogin(owner.userId, "0000");
+        AuthRepository.PinLoginResult bioRes = authRepo.unlockWithBiometric(singleStore.storeId);
+        assertTrue(bioRes.success);
+        assertNotNull(bioRes.user);
+        assertEquals(0, bioRes.user.failedAttempts);
+
+        // Mematikan kunci layar juga mematikan biometrik; menyalakan biometrik mengaktifkan kunci lagi
+        authRepo.setAppLockEnabled(false);
+        assertFalse(authRepo.isAppLockEnabled());
+        assertFalse(authRepo.isBiometricEnabled());
+
+        authRepo.setBiometricEnabled(true);
+        assertTrue(authRepo.isAppLockEnabled());
+        assertTrue(authRepo.isBiometricEnabled());
+    }
+
     private ProductWithUnits saveSampleIndomie(int stockQty) {
         return inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
                 store.storeId,

@@ -269,14 +269,14 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Toko &amp; PIN"
+                            android:text="Toko"
                             android:textColor="@color/dokan_text"
                             android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/menuCashiers"
+                    android:id="@+id/menuSecurityLock"
                     style="@style/Widget.Dokan.Card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -303,7 +303,7 @@
                                 android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
-                                android:src="@drawable/ic_users"
+                                android:src="@drawable/ic_fingerprint"
                                 app:tint="@color/dokan_pastel_sky_fg" />
                         </FrameLayout>
 
@@ -314,12 +314,12 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Kasir"
+                            android:text="Keamanan"
                             android:textColor="@color/dokan_text"
                             android:textSize="11sp" />
 
                         <TextView
-                            android:id="@+id/tvMenuCashierSub"
+                            android:id="@+id/tvMenuSecuritySub"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
@@ -849,7 +849,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="10dp"
-                android:text="Ganti shift / keluar"
+                android:text="Kunci layar"
                 app:icon="@drawable/ic_lock"
                 app:iconGravity="textStart"
                 app:iconTint="@color/dokan_danger_on_bg" />

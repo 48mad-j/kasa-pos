@@ -237,7 +237,7 @@
                 android:textColor="@color/dokan_text"
                 android:textSize="14sp" />
 
-            <!-- Baris 1 Grid Launcher 3 Kolom: Akun Toko (Amber), Akun Kasir (Sky), Log Aktivitas (Olive) -->
+            <!-- Baris 1 Grid Launcher 3 Kolom: Identitas Toko (Amber), Keamanan (Sky), Log Aktivitas (Olive) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -286,14 +286,14 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Akun Toko &amp; PIN"
+                            android:text="Identitas Toko"
                             android:textColor="@color/dokan_text"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/menuCashiers"
+                    android:id="@+id/menuSecurityLock"
                     style="@style/Widget.Dokan.Card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -321,7 +321,7 @@
                                 android:layout_height="22dp"
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
-                                android:src="@drawable/ic_users"
+                                android:src="@drawable/ic_fingerprint"
                                 app:tint="@color/dokan_pastel_sky_fg" />
                         </FrameLayout>
 
@@ -333,12 +333,12 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Akun Kasir"
+                            android:text="Keamanan"
                             android:textColor="@color/dokan_text"
                             android:textSize="12sp" />
 
                         <TextView
-                            android:id="@+id/tvMenuCashierSub"
+                            android:id="@+id/tvMenuSecuritySub"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
@@ -915,7 +915,7 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Hapus data lokal dengan konfirmasi PIN Master"
+                                android:text="Hapus data lokal dengan konfirmasi PIN 4 digit"
                                 android:textColor="@color/dokan_muted"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -936,7 +936,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/button_primary_height"
                 android:layout_marginTop="12dp"
-                android:text="Ganti shift / keluar"
+                android:text="Kunci layar"
                 app:icon="@drawable/ic_lock"
                 app:iconGravity="textStart"
                 app:iconTint="@color/dokan_danger_on_bg" />

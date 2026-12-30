@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 1 (#01-#02): Login PIN Dokan Onboarding Hangat (Ponsel) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -20,10 +19,9 @@
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingTop="24dp"
+            android:paddingTop="28dp"
             android:paddingBottom="24dp">
 
-            <!-- Ikon Tas Belanja Line-Art Dokan + Identitas Toko -->
             <FrameLayout
                 android:layout_width="58dp"
                 android:layout_height="58dp"
@@ -59,11 +57,24 @@
                 android:textSize="20sp" />
 
             <TextView
+                android:id="@+id/tvLoginOwnerSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_semibold"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dokan_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvLoginLockHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:gravity="center"
-                android:text="Pilih peran lalu masukkan 4 digit PIN"
+                android:text="Masukkan 4 digit PIN keamanan"
                 android:textColor="@color/dokan_muted"
                 android:textSize="13sp" />
 
@@ -75,86 +86,11 @@
                 android:indeterminateTint="@color/dokan_primary"
                 android:visibility="gone" />
 
-            <!-- Segmented Toggle Master / Kasir Dokan -->
-            <LinearLayout
-                android:id="@+id/panelRoleSegmented"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_dokan_segmented"
-                android:orientation="horizontal"
-                android:padding="4dp">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRoleMaster"
-                    style="@style/Widget.Dokan.Button.Segmented"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:text="Master" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRoleKasir"
-                    style="@style/Widget.Dokan.Button.Segmented"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:text="Kasir" />
-            </LinearLayout>
-
-            <!-- Pemilih Akun Dinamis (tampil rapi bila lebih dari 1 akun pada peran terpilih) -->
-            <HorizontalScrollView
-                android:id="@+id/scrollAccountCards"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:fillViewport="true"
-                android:scrollbars="none"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/containerAccountCards"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <!-- Ringkasan Hak Akses Role Terpilih -->
-            <LinearLayout
-                android:id="@+id/boxRoleScope"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_dokan_input"
-                android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="9dp">
-
-                <TextView
-                    android:id="@+id/tvLoginRoleScopeTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/open_sans_semibold"
-                    android:text="Hak akses Master (penuh)"
-                    android:textColor="@color/dokan_text"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvLoginRoleScopeDesc"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="4 tab aktif: Kasir, Barang, Riwayat + Void, dan Profil."
-                    android:textColor="@color/dokan_muted_on_soft"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <!-- Mode 1: Keypad PIN -->
             <LinearLayout
                 android:id="@+id/loginPinPanel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="20dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -185,7 +121,6 @@
                         android:orientation="horizontal" />
                 </LinearLayout>
 
-                <!-- 4 Kotak Indikator PIN Bulat Datar Dokan -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -236,7 +171,6 @@
                     android:textSize="13sp"
                     android:visibility="gone" />
 
-                <!-- Keypad Angka Flat Ber-border 1dp Dokan -->
                 <LinearLayout
                     android:id="@+id/keypadContainer"
                     android:layout_width="wrap_content"
@@ -351,11 +285,27 @@
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBiometricUnlock"
+                    style="@style/Widget.Dokan.Button.Tonal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/button_primary_height"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="@dimen/button_primary_height"
+                    android:paddingHorizontal="20dp"
+                    android:text="Buka dengan Sidik Jari"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_fingerprint"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/dokan_primary" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnForgotMasterPin"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/touch_target_min"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:fontFamily="@font/open_sans_semibold"
                     android:minHeight="@dimen/touch_target_min"
                     android:text="@string/login_forgot_pin"
@@ -377,7 +327,6 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Mode 2: Pemulihan PIN Master Inline -->
             <LinearLayout
                 android:id="@+id/loginRecoveryPanel"
                 android:layout_width="match_parent"
@@ -411,7 +360,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/open_sans_bold"
-                            android:text="Pulihkan PIN Master (offline)"
+                            android:text="Pulihkan PIN keamanan (offline)"
                             android:textColor="@color/dokan_primary"
                             android:textSize="15sp" />
 
@@ -445,7 +394,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:hint="PIN Master baru (4 digit)">
+                            android:hint="PIN baru (4 digit)">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etInlineRecNewPin"
