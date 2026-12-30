@@ -430,7 +430,9 @@ public class LocalBackupService {
                 PosConstants.LocalSettingKeys.RECOVERY_FAILED_ATTEMPTS,
                 PosConstants.LocalSettingKeys.RECOVERY_LOCKED_UNTIL,
                 PosConstants.LocalSettingKeys.RECEIPT_SHOW_LOGO,
-                PosConstants.LocalSettingKeys.LAST_SYNC_AT));
+                PosConstants.LocalSettingKeys.LAST_SYNC_AT,
+                PosConstants.LocalSettingKeys.APP_LOCK_ENABLED,
+                PosConstants.LocalSettingKeys.BIOMETRIC_ENABLED));
     }
 
     private void verifyMasterPin(@NonNull String actorUserId, @NonNull String masterPin) {

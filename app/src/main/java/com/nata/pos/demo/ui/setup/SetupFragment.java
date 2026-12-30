@@ -30,30 +30,31 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.entity.StoreEntity;
+import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.service.LocalBackupService;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.auth.BiometricAuthHelper;
 
 import java.io.InputStream;
 
 /**
- * Layar First-Time Setup Wizard 3 Langkah (Buku Kas Tinta & Kertas):
- * Langkah 1: Toko, Master & Paket | Langkah 2: Pemulihan Offline | Langkah 3: Kasir Opsional.
- * Dilengkapi pratinjau kartu identitas live dan tombol cepat Restore Backup JSON di header.
+ * Layar First-Time Setup Wizard 2 Langkah untuk mode 1 user:
+ * Langkah 1: Identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari, paket.
+ * Langkah 2: Pertanyaan pemulihan offline.
  */
 public class SetupFragment extends Fragment {
     private PosAppViewModel viewModel;
 
     private View stepPane1;
     private View stepPane2;
-    private View stepPane3;
     private TextView tvStepInd1;
     private TextView tvStepInd2;
-    private TextView tvStepInd3;
 
     private TextView tvPrevMono;
     private TextView tvPrevStore;
@@ -61,11 +62,12 @@ public class SetupFragment extends Fragment {
 
     private TextInputEditText etStoreName;
     private TextInputEditText etOwnerName;
-    private TextInputEditText etMasterPin;
+    private TextInputEditText etSecurityPin;
+    private SwitchMaterial switchAppLock;
+    private SwitchMaterial switchBiometric;
+    private TextView tvBiometricHint;
     private TextInputEditText etRecoveryQuestion;
     private TextInputEditText etRecoveryAnswer;
-    private TextInputEditText etCashierName;
-    private TextInputEditText etCashierPin;
     private ChipGroup chipGroupPlan;
     private TextView tvSetupError;
     private MaterialButton btnPrev;
@@ -75,6 +77,7 @@ public class SetupFragment extends Fragment {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     @Nullable private Dialog activeDialog;
+    private BiometricAuthHelper.Availability biometricAvailability = BiometricAuthHelper.Availability.UNAVAILABLE;
     private int currentStep = 1;
     private boolean isBusy = false;
 
@@ -105,10 +108,8 @@ public class SetupFragment extends Fragment {
 
         stepPane1 = view.findViewById(R.id.setupStep1);
         stepPane2 = view.findViewById(R.id.setupStep2);
-        stepPane3 = view.findViewById(R.id.setupStep3);
         tvStepInd1 = view.findViewById(R.id.tvSetupStepInd1);
         tvStepInd2 = view.findViewById(R.id.tvSetupStepInd2);
-        tvStepInd3 = view.findViewById(R.id.tvSetupStepInd3);
 
         tvPrevMono = view.findViewById(R.id.tvSetupPrevMono);
         tvPrevStore = view.findViewById(R.id.tvSetupPrevStore);
@@ -116,17 +117,20 @@ public class SetupFragment extends Fragment {
 
         etStoreName = view.findViewById(R.id.etSetupStoreName);
         etOwnerName = view.findViewById(R.id.etSetupOwnerName);
-        etMasterPin = view.findViewById(R.id.etSetupMasterPin);
+        etSecurityPin = view.findViewById(R.id.etSetupMasterPin);
+        switchAppLock = view.findViewById(R.id.switchSetupAppLock);
+        switchBiometric = view.findViewById(R.id.switchSetupBiometric);
+        tvBiometricHint = view.findViewById(R.id.tvSetupBiometricHint);
         etRecoveryQuestion = view.findViewById(R.id.etSetupRecoveryQuestion);
         etRecoveryAnswer = view.findViewById(R.id.etSetupRecoveryAnswer);
-        etCashierName = view.findViewById(R.id.etSetupCashierName);
-        etCashierPin = view.findViewById(R.id.etSetupCashierPin);
         chipGroupPlan = view.findViewById(R.id.chipGroupPlan);
         tvSetupError = view.findViewById(R.id.tvSetupError);
         btnPrev = view.findViewById(R.id.btnSetupPrev);
         btnNext = view.findViewById(R.id.btnSetupNext);
         btnSubmit = view.findViewById(R.id.btnSetupSubmit);
         btnRestore = view.findViewById(R.id.btnSetupRestoreBackup);
+
+        configureBiometricControl();
 
         TextWatcher previewWatcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -136,6 +140,14 @@ public class SetupFragment extends Fragment {
         etStoreName.addTextChangedListener(previewWatcher);
         etOwnerName.addTextChangedListener(previewWatcher);
         chipGroupPlan.setOnCheckedStateChangeListener((g, ids) -> updateLivePreview());
+        switchAppLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!isChecked) {
+                switchBiometric.setChecked(false);
+            }
+            updateBiometricSwitchEnabledState();
+            updateLivePreview();
+        });
+        switchBiometric.setOnCheckedChangeListener((buttonView, isChecked) -> updateLivePreview());
 
         btnPrev.setOnClickListener(v -> {
             if (currentStep > 1) {
@@ -144,13 +156,13 @@ public class SetupFragment extends Fragment {
             }
         });
         btnNext.setOnClickListener(v -> {
-            if (validateStep(currentStep) && currentStep < 3) {
-                currentStep++;
+            if (validateStep(1)) {
+                currentStep = 2;
                 renderWizardStep();
             }
         });
         btnSubmit.setOnClickListener(v -> {
-            if (validateStep(3)) {
+            if (validateStep(2)) {
                 submitSetup();
             }
         });
@@ -167,32 +179,47 @@ public class SetupFragment extends Fragment {
         updateLivePreview();
     }
 
+    private void configureBiometricControl() {
+        biometricAvailability = BiometricAuthHelper.checkAvailability(requireContext());
+        tvBiometricHint.setText(BiometricAuthHelper.describeAvailability(biometricAvailability));
+        boolean ready = biometricAvailability == BiometricAuthHelper.Availability.READY;
+        switchBiometric.setChecked(ready && switchAppLock.isChecked());
+        updateBiometricSwitchEnabledState();
+    }
+
+    private void updateBiometricSwitchEnabledState() {
+        boolean ready = biometricAvailability == BiometricAuthHelper.Availability.READY;
+        switchBiometric.setEnabled(ready && switchAppLock.isChecked());
+    }
+
     private void updateLivePreview() {
         String store = readText(etStoreName);
         String owner = readText(etOwnerName);
         boolean isPro = chipGroupPlan.getCheckedChipId() == R.id.chipPlanPro;
+        boolean lockOn = switchAppLock.isChecked();
+        boolean bioOn = lockOn && switchBiometric.isChecked();
+
         String storeDisplay = store.isEmpty() ? "Nama Toko Anda" : store;
-        String ownerDisplay = owner.isEmpty() ? "Master" : owner;
-        String planDisplay = isPro ? "Plan Pro (Outbox Sync)" : "Plan Free (Lokal)";
+        String ownerDisplay = owner.isEmpty() ? "Pemilik" : owner;
+        String planDisplay = isPro ? "Plan Pro" : "Plan Free";
+        String lockDisplay = !lockOn ? "Tanpa kunci" : (bioOn ? "PIN + Sidik jari" : "Kunci PIN");
 
         tvPrevMono.setText(MainActivity.extractInitials(storeDisplay));
         tvPrevStore.setText(storeDisplay);
-        tvPrevMeta.setText("Pemilik: " + ownerDisplay + " · " + planDisplay);
+        tvPrevMeta.setText(ownerDisplay + " · " + planDisplay + " · " + lockDisplay);
     }
 
     private void renderWizardStep() {
         stepPane1.setVisibility(currentStep == 1 ? View.VISIBLE : View.GONE);
         stepPane2.setVisibility(currentStep == 2 ? View.VISIBLE : View.GONE);
-        stepPane3.setVisibility(currentStep == 3 ? View.VISIBLE : View.GONE);
 
         btnPrev.setVisibility(currentStep > 1 ? View.VISIBLE : View.GONE);
-        btnNext.setVisibility(currentStep < 3 ? View.VISIBLE : View.GONE);
-        btnSubmit.setVisibility(currentStep == 3 ? View.VISIBLE : View.GONE);
+        btnNext.setVisibility(currentStep == 1 ? View.VISIBLE : View.GONE);
+        btnSubmit.setVisibility(currentStep == 2 ? View.VISIBLE : View.GONE);
         showError(null);
 
         styleStepPill(tvStepInd1, currentStep == 1, currentStep > 1);
-        styleStepPill(tvStepInd2, currentStep == 2, currentStep > 2);
-        styleStepPill(tvStepInd3, currentStep == 3, false);
+        styleStepPill(tvStepInd2, currentStep == 2, false);
     }
 
     private void styleStepPill(@NonNull TextView tv, boolean active, boolean done) {
@@ -222,12 +249,12 @@ public class SetupFragment extends Fragment {
                 return false;
             }
             if (readText(etOwnerName).length() < 2) {
-                showError("Nama pemilik (Master) wajib diisi minimal 2 karakter.");
+                showError("Nama pemilik wajib diisi minimal 2 karakter.");
                 return false;
             }
-            String pin = readText(etMasterPin);
+            String pin = readText(etSecurityPin);
             if (!pin.matches("\\d{4}")) {
-                showError("PIN Master wajib tepat 4 digit angka.");
+                showError("PIN keamanan wajib tepat 4 digit angka.");
                 return false;
             }
         } else if (step == 2) {
@@ -239,17 +266,6 @@ public class SetupFragment extends Fragment {
                 showError("Jawaban pemulihan minimal 2 karakter.");
                 return false;
             }
-        } else if (step == 3) {
-            String cName = readText(etCashierName);
-            String cPin = readText(etCashierPin);
-            if ((!cName.isEmpty() && cPin.isEmpty()) || (cName.isEmpty() && !cPin.isEmpty())) {
-                showError("Lengkapi nama dan PIN 4 digit kasir, atau kosongkan keduanya.");
-                return false;
-            }
-            if (!cPin.isEmpty() && !cPin.matches("\\d{4}")) {
-                showError("PIN kasir wajib tepat 4 digit angka.");
-                return false;
-            }
         }
         return true;
     }
@@ -258,11 +274,13 @@ public class SetupFragment extends Fragment {
         if (isBusy) return;
         String storeName = readText(etStoreName);
         String ownerName = readText(etOwnerName);
-        String masterPin = readText(etMasterPin);
+        String securityPin = readText(etSecurityPin);
         String question = readText(etRecoveryQuestion);
         String answer = readText(etRecoveryAnswer);
-        String cashierName = readText(etCashierName);
-        String cashierPin = readText(etCashierPin);
+        boolean appLockEnabled = switchAppLock.isChecked();
+        boolean biometricEnabled = appLockEnabled
+                && switchBiometric.isChecked()
+                && biometricAvailability == BiometricAuthHelper.Availability.READY;
         String plan = chipGroupPlan.getCheckedChipId() == R.id.chipPlanPro
                 ? PosConstants.PlanType.PRO : PosConstants.PlanType.FREE;
 
@@ -274,24 +292,27 @@ public class SetupFragment extends Fragment {
 
         viewModel.runIo(() -> {
             try {
-                StoreEntity store = viewModel.getAuthRepo().completeFirstTimeSetup(
+                StoreEntity store = viewModel.getAuthRepo().completeSingleUserSetup(
                         storeName,
                         ownerName,
-                        masterPin,
+                        securityPin,
                         question,
                         answer,
                         plan,
-                        cashierName.isEmpty() ? null : cashierName,
-                        cashierPin.isEmpty() ? null : cashierPin);
+                        appLockEnabled,
+                        biometricEnabled);
+                UserEntity owner = viewModel.getAuthRepo().getSingleOwnerAccount(store.storeId);
 
-                // Transisi rute dilakukan segera pasca commit (tahan rotasi layar)
-                viewModel.onStoreReadyForLogin(store);
+                // Transisi rute dilakukan segera pasca commit agar aman terhadap rotasi layar.
+                viewModel.onStoreReadyAfterSetup(store, owner, appLockEnabled);
                 mainHandler.post(() -> {
                     isBusy = false;
                     if (!isAdded() || getView() == null) return;
-                    Toast.makeText(requireContext(),
-                            "Toko \"" + store.storeName + "\" siap digunakan! Silakan login PIN.",
-                            Toast.LENGTH_SHORT).show();
+                    String msg = appLockEnabled
+                            ? "Toko \"" + store.storeName + "\" siap digunakan! Silakan buka dengan PIN"
+                                    + (biometricEnabled ? " atau sidik jari." : ".")
+                            : "Toko \"" + store.storeName + "\" siap digunakan!";
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
@@ -346,7 +367,7 @@ public class SetupFragment extends Fragment {
             activeDialog.dismiss();
         }
         EditText etPin = new EditText(requireContext());
-        etPin.setHint("Masukkan 4 digit PIN Master dari backup");
+        etPin.setHint("Masukkan 4 digit PIN dari backup");
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         float density = getResources().getDisplayMetrics().density;
         etPin.setMinHeight((int) (48 * density));
@@ -359,7 +380,7 @@ public class SetupFragment extends Fragment {
                         + "\nSkema: v" + summary.schemaVersion
                         + "\nProduk: " + summary.productCount
                         + " · Transaksi: " + summary.transactionCount
-                        + "\n\nMasukkan PIN Master 4 digit milik file backup untuk melanjutkan:")
+                        + "\n\nMasukkan PIN 4 digit milik file backup untuk melanjutkan:")
                 .setView(etPin)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton("Pulihkan", (d, w) -> {
@@ -380,6 +401,7 @@ public class SetupFragment extends Fragment {
             try {
                 LocalBackupService.BackupRestoreResult result =
                         viewModel.getBackupService().restoreBackupOnFreshDevice(rawJson, pin);
+                viewModel.setAppLockEnabledInMemory(true);
                 viewModel.onStoreReadyForLogin(result.store);
                 mainHandler.post(() -> {
                     isBusy = false;

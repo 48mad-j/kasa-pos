@@ -1,13 +1,9 @@
 package com.nata.pos.demo.ui.auth;
 
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,7 +20,6 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.entity.StoreEntity;
@@ -35,30 +30,25 @@ import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Modul 1 (#01-#02): Autentikasi PIN Master & Kasir (Gaya Onboarding Dokan).
- * Segmented Toggle Master / Kasir, 4 kotak indikator PIN bulat datar, keypad angka flat 1dp,
- * lockout 5x percobaan selama 30 detik, dan pemulihan PIN Master secara inline.
+ * Layar kunci 1 user: verifikasi PIN 4 digit (lockout 30 detik setelah 5x salah),
+ * buka kunci Sidik Jari (BiometricPrompt), dan pemulihan PIN offline inline.
  */
 public class PinLoginFragment extends Fragment {
+    private static final String STATE_AUTO_PROMPTED = "biometric_auto_prompted";
+
     private PosAppViewModel viewModel;
 
     private TextView tvStoreMonogram;
     private TextView tvStoreName;
-    private TextView tvRoleScopeTitle;
-    private TextView tvRoleScopeDesc;
+    private TextView tvOwnerSubtitle;
+    private TextView tvLockHint;
     private TextView tvSelectedUserLabel;
     private LinearLayout containerAttemptsMeter;
     private TextView tvLoginStatus;
     private TextView tvPlanPill;
     private View progressLoading;
-    @Nullable private MaterialButton btnRoleMaster;
-    @Nullable private MaterialButton btnRoleKasir;
-    @Nullable private View scrollAccountCards;
-    private LinearLayout containerAccountCards;
+    private MaterialButton btnBiometricUnlock;
     private View[] pinDots;
     private View keypadContainer;
 
@@ -70,16 +60,17 @@ public class PinLoginFragment extends Fragment {
     private TextView tvInlineRecError;
     private View btnInlineRecSubmit;
 
-    private final List<UserEntity> activeUsers = new ArrayList<>();
-    private String selectedRoleTab = PosConstants.UserRole.MASTER;
-    @Nullable private UserEntity selectedUser;
+    @Nullable private UserEntity ownerUser;
     @Nullable private String currentStoreId;
+    @NonNull private String currentStoreName = "KASA POS";
     private final StringBuilder pinBuffer = new StringBuilder(4);
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int lockoutSecondsRemaining = 0;
     private boolean isVerifying = false;
     private boolean isSubmittingRecovery = false;
+    private boolean canUseBiometric = false;
+    private boolean hasAutoPromptedBiometric = false;
 
     private final Runnable lockoutTickRunnable = new Runnable() {
         @Override
@@ -91,9 +82,9 @@ public class PinLoginFragment extends Fragment {
                 mainHandler.postDelayed(this, 1000L);
             } else {
                 lockoutSecondsRemaining = 0;
-                if (selectedUser != null) {
-                    selectedUser.failedAttempts = 0;
-                    selectedUser.lockedUntil = null;
+                if (ownerUser != null) {
+                    ownerUser.failedAttempts = 0;
+                    ownerUser.lockedUntil = null;
                 }
                 renderAttemptsMeter();
                 setKeypadEnabled(true);
@@ -114,6 +105,9 @@ public class PinLoginFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (savedInstanceState != null) {
+            hasAutoPromptedBiometric = savedInstanceState.getBoolean(STATE_AUTO_PROMPTED, false);
+        }
         viewModel = new ViewModelProvider(requireActivity()).get(PosAppViewModel.class);
 
         View header = view.findViewById(R.id.loginHeader);
@@ -126,17 +120,14 @@ public class PinLoginFragment extends Fragment {
 
         tvStoreMonogram = view.findViewById(R.id.tvLoginStoreMonogram);
         tvStoreName = view.findViewById(R.id.tvLoginStoreName);
-        tvRoleScopeTitle = view.findViewById(R.id.tvLoginRoleScopeTitle);
-        tvRoleScopeDesc = view.findViewById(R.id.tvLoginRoleScopeDesc);
+        tvOwnerSubtitle = view.findViewById(R.id.tvLoginOwnerSubtitle);
+        tvLockHint = view.findViewById(R.id.tvLoginLockHint);
         tvSelectedUserLabel = view.findViewById(R.id.tvSelectedUserLabel);
         containerAttemptsMeter = view.findViewById(R.id.containerAttemptsMeter);
         tvLoginStatus = view.findViewById(R.id.tvLoginStatus);
         tvPlanPill = view.findViewById(R.id.tvLoginPlanPill);
         progressLoading = view.findViewById(R.id.progressLoginLoading);
-        btnRoleMaster = view.findViewById(R.id.btnRoleMaster);
-        btnRoleKasir = view.findViewById(R.id.btnRoleKasir);
-        scrollAccountCards = view.findViewById(R.id.scrollAccountCards);
-        containerAccountCards = view.findViewById(R.id.containerAccountCards);
+        btnBiometricUnlock = view.findViewById(R.id.btnBiometricUnlock);
         keypadContainer = view.findViewById(R.id.keypadContainer);
         pinDots = new View[]{
             view.findViewById(R.id.pinDot1),
@@ -153,19 +144,19 @@ public class PinLoginFragment extends Fragment {
         tvInlineRecError = view.findViewById(R.id.tvInlineRecError);
         btnInlineRecSubmit = view.findViewById(R.id.btnInlineRecSubmit);
 
-        if (btnRoleMaster != null) {
-            btnRoleMaster.setOnClickListener(v -> selectRoleTab(PosConstants.UserRole.MASTER));
-        }
-        if (btnRoleKasir != null) {
-            btnRoleKasir.setOnClickListener(v -> selectRoleTab(PosConstants.UserRole.KASIR));
-        }
-
         bindKeypad(view);
+        btnBiometricUnlock.setOnClickListener(v -> promptBiometricUnlock());
         view.findViewById(R.id.btnForgotMasterPin).setOnClickListener(v -> openInlineRecovery());
         view.findViewById(R.id.btnBackToPin).setOnClickListener(v -> showRecoveryMode(false));
         btnInlineRecSubmit.setOnClickListener(v -> submitInlineRecovery());
 
-        loadStoreAndUsers();
+        loadStoreAndOwner();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_AUTO_PROMPTED, hasAutoPromptedBiometric);
     }
 
     private void bindKeypad(@NonNull View root) {
@@ -181,7 +172,7 @@ public class PinLoginFragment extends Fragment {
         root.findViewById(R.id.btnPinBackspace).setOnClickListener(v -> backspaceDigit());
     }
 
-    private void loadStoreAndUsers() {
+    private void loadStoreAndOwner() {
         if (progressLoading != null) progressLoading.setVisibility(View.VISIBLE);
         viewModel.runIo(() -> {
             StoreEntity store = viewModel.getDatabase().storeDao().getPrimaryStore();
@@ -189,219 +180,51 @@ public class PinLoginFragment extends Fragment {
                 viewModel.onStoreResetCompleted();
                 return;
             }
-            List<UserEntity> users = viewModel.getDatabase().userDao().getActiveForStore(store.storeId);
+            UserEntity owner = viewModel.getAuthRepo().getSingleOwnerAccount(store.storeId);
+            boolean bioPref = viewModel.getAuthRepo().isBiometricEnabled();
+
             mainHandler.post(() -> {
                 if (!isAdded() || getView() == null) return;
                 currentStoreId = store.storeId;
+                currentStoreName = store.storeName;
                 if (progressLoading != null) progressLoading.setVisibility(View.GONE);
                 tvStoreName.setText(store.storeName);
                 tvStoreMonogram.setText(MainActivity.extractInitials(store.storeName));
                 String planLabel = PosConstants.PlanType.PRO.equals(store.planType) ? "Plan Pro" : "Plan Free";
                 tvPlanPill.setText("Offline (" + planLabel + ") · 1 Perangkat");
-                activeUsers.clear();
-                activeUsers.addAll(users);
 
-                if (selectedUser != null) {
-                    UserEntity refreshed = null;
-                    for (UserEntity u : activeUsers) {
-                        if (u.userId.equals(selectedUser.userId)) {
-                            refreshed = u;
-                            break;
-                        }
+                ownerUser = owner;
+                canUseBiometric = bioPref
+                        && BiometricAuthHelper.checkAvailability(requireContext())
+                                == BiometricAuthHelper.Availability.READY;
+                btnBiometricUnlock.setVisibility(canUseBiometric ? View.VISIBLE : View.GONE);
+                tvLockHint.setText(canUseBiometric
+                        ? "Masukkan 4 digit PIN atau gunakan sidik jari"
+                        : "Masukkan 4 digit PIN keamanan");
+
+                if (ownerUser != null) {
+                    tvOwnerSubtitle.setText("Pemilik · " + ownerUser.fullName);
+                    applyOwnerLockState(ownerUser);
+                    if (canUseBiometric && !hasAutoPromptedBiometric && lockoutSecondsRemaining == 0) {
+                        hasAutoPromptedBiometric = true;
+                        mainHandler.postDelayed(this::promptBiometricUnlock, 220L);
                     }
-                    selectedUser = refreshed;
-                }
-                if (selectedUser == null && !activeUsers.isEmpty()) {
-                    selectedUser = findFirstByRole(selectedRoleTab);
-                    if (selectedUser == null) {
-                        selectedUser = activeUsers.get(0);
-                    }
-                }
-                if (selectedUser != null) {
-                    selectedRoleTab = PosConstants.UserRole.MASTER.equals(selectedUser.role)
-                            ? PosConstants.UserRole.MASTER
-                            : PosConstants.UserRole.KASIR;
-                }
-                renderRoleSegmentedUi();
-                renderAccountAvatarCards();
-                if (selectedUser != null) {
-                    applySelectedUserState(selectedUser);
                 } else {
+                    tvOwnerSubtitle.setText("Akun toko tidak ditemukan");
                     setKeypadEnabled(false);
-                    showStatus("Belum ada akun aktif. Hubungi Master atau pulihkan backup.");
+                    btnBiometricUnlock.setVisibility(View.GONE);
+                    showStatus("Belum ada akun aktif. Pulihkan backup atau reset toko.");
                 }
             });
         });
     }
 
-    @Nullable
-    private UserEntity findFirstByRole(@NonNull String role) {
-        for (UserEntity u : activeUsers) {
-            if (role.equals(u.role)) return u;
-        }
-        return null;
-    }
-
-    @NonNull
-    private List<UserEntity> getUsersForRole(@NonNull String role) {
-        List<UserEntity> list = new ArrayList<>();
-        for (UserEntity u : activeUsers) {
-            if (role.equals(u.role)) list.add(u);
-        }
-        return list;
-    }
-
-    private void selectRoleTab(@NonNull String role) {
-        if (isVerifying) return;
-        selectedRoleTab = role;
-        showRecoveryMode(false);
-        List<UserEntity> roleUsers = getUsersForRole(role);
-        renderRoleSegmentedUi();
-        if (roleUsers.isEmpty()) {
-            selectedUser = null;
-            renderAccountAvatarCards();
-            clearPin();
-            stopLockoutCountdown();
-            setKeypadEnabled(false);
-            tvSelectedUserLabel.setText(PosConstants.UserRole.KASIR.equals(role)
-                    ? "Belum ada akun Kasir" : "Akun Master tidak ditemukan");
-            tvRoleScopeTitle.setText("Hak akses Kasir (dibatasi)");
-            tvRoleScopeDesc.setText("Belum ada akun kasir aktif. Login sebagai Master lalu tambahkan di Profil > Akun Kasir.");
-            showStatus("Belum ada akun Kasir aktif pada toko ini.");
-            return;
-        }
-        if (selectedUser == null || !role.equals(selectedUser.role)) {
-            selectedUser = roleUsers.get(0);
-        }
-        renderAccountAvatarCards();
-        applySelectedUserState(selectedUser);
-    }
-
-    private void renderRoleSegmentedUi() {
-        if (btnRoleMaster == null || btnRoleKasir == null) return;
-        int activeBg = requireContext().getColor(R.color.dokan_primary);
-        int activeFg = requireContext().getColor(R.color.dokan_on_primary);
-        int inactiveFg = requireContext().getColor(R.color.dokan_muted_on_soft);
-        boolean isMasterTab = PosConstants.UserRole.MASTER.equals(selectedRoleTab);
-
-        if (isMasterTab) {
-            btnRoleMaster.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-            btnRoleMaster.setTextColor(activeFg);
-            btnRoleKasir.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
-            btnRoleKasir.setTextColor(inactiveFg);
-        } else {
-            btnRoleKasir.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-            btnRoleKasir.setTextColor(activeFg);
-            btnRoleMaster.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
-            btnRoleMaster.setTextColor(inactiveFg);
-        }
-    }
-
-    private void renderAccountAvatarCards() {
-        containerAccountCards.removeAllViews();
-        List<UserEntity> roleUsers = getUsersForRole(selectedRoleTab);
-        boolean showPicker = roleUsers.size() > 1;
-        if (scrollAccountCards != null) {
-            scrollAccountCards.setVisibility(showPicker ? View.VISIBLE : View.GONE);
-        }
-        if (!showPicker) return;
-
-        float d = getResources().getDisplayMetrics().density;
-        boolean verticalStack = containerAccountCards.getOrientation() == LinearLayout.VERTICAL;
-
-        for (int i = 0; i < roleUsers.size(); i++) {
-            UserEntity user = roleUsers.get(i);
-            boolean isMaster = PosConstants.UserRole.MASTER.equals(user.role);
-            boolean isSelected = selectedUser != null && user.userId.equals(selectedUser.userId);
-
-            MaterialCardView card = new MaterialCardView(requireContext());
-            LinearLayout.LayoutParams lp;
-            if (verticalStack) {
-                lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                if (i > 0) lp.topMargin = (int) (8 * d);
-            } else {
-                lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                if (i > 0) lp.setMarginStart((int) (8 * d));
-            }
-            card.setLayoutParams(lp);
-            card.setMinimumHeight((int) (48 * d));
-            card.setRadius(10f * d);
-            card.setCardElevation(0f);
-            card.setClickable(true);
-            card.setFocusable(true);
-            card.setContentDescription("Pilih akun " + user.fullName + ", peran " + (isMaster ? "Master" : "Kasir"));
-            card.setCardBackgroundColor(requireContext().getColor(
-                    isSelected ? R.color.dokan_primary_soft : R.color.dokan_panel));
-            card.setStrokeWidth((int) ((isSelected ? 1.5f : 1f) * d));
-            card.setStrokeColor(requireContext().getColor(
-                    isSelected ? R.color.dokan_primary : R.color.dokan_border));
-
-            LinearLayout inner = new LinearLayout(requireContext());
-            inner.setOrientation(LinearLayout.HORIZONTAL);
-            inner.setGravity(Gravity.CENTER_VERTICAL);
-            int padH = (int) (12 * d);
-            int padV = (int) (8 * d);
-            inner.setPadding(padH, padV, padH, padV);
-
-            TextView avatar = new TextView(requireContext());
-            LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
-            avatar.setLayoutParams(avLp);
-            avatar.setGravity(Gravity.CENTER);
-            avatar.setText(MainActivity.extractInitials(user.fullName));
-            avatar.setTextSize(11f);
-            avatar.setTypeface(null, Typeface.BOLD);
-            avatar.setTextColor(requireContext().getColor(
-                    isSelected ? R.color.dokan_on_primary : R.color.dokan_primary));
-            GradientDrawable circle = new GradientDrawable();
-            circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(requireContext().getColor(
-                    isSelected ? R.color.dokan_primary : R.color.dokan_primary_soft));
-            avatar.setBackground(circle);
-
-            TextView tvName = new TextView(requireContext());
-            LinearLayout.LayoutParams txtLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            txtLp.setMarginStart((int) (8 * d));
-            tvName.setLayoutParams(txtLp);
-            tvName.setText(user.fullName);
-            tvName.setMaxLines(1);
-            tvName.setEllipsize(TextUtils.TruncateAt.END);
-            tvName.setTextSize(13f);
-            tvName.setTypeface(null, Typeface.BOLD);
-            tvName.setTextColor(requireContext().getColor(
-                    isSelected ? R.color.dokan_primary : R.color.dokan_text));
-
-            inner.addView(avatar);
-            inner.addView(tvName);
-            card.addView(inner);
-
-            card.setOnClickListener(v -> {
-                if (isVerifying) return;
-                selectedUser = user;
-                showRecoveryMode(false);
-                renderAccountAvatarCards();
-                applySelectedUserState(user);
-            });
-            containerAccountCards.addView(card);
-        }
-    }
-
-    private void applySelectedUserState(@NonNull UserEntity user) {
+    private void applyOwnerLockState(@NonNull UserEntity owner) {
         clearPin();
         stopLockoutCountdown();
-        boolean isMaster = PosConstants.UserRole.MASTER.equals(user.role);
-        tvSelectedUserLabel.setText("PIN " + user.fullName + " (" + (isMaster ? "Master" : "Kasir") + ")");
-        if (isMaster) {
-            tvRoleScopeTitle.setText("Hak akses Master (penuh)");
-            tvRoleScopeDesc.setText("4 tab aktif: Kasir, Barang, Riwayat + Void, dan Profil.");
-        } else {
-            tvRoleScopeTitle.setText("Hak akses Kasir (dibatasi)");
-            tvRoleScopeDesc.setText("3 tab aktif: Kasir, Barang, dan Riwayat baca-saja tanpa Void dan Profil.");
-        }
-
+        tvSelectedUserLabel.setText("Masukkan 4 digit PIN");
         renderAttemptsMeter();
-        int remaining = viewModel.getAuthRepo().getRemainingLockoutSeconds(user);
+        int remaining = viewModel.getAuthRepo().getRemainingLockoutSeconds(owner);
         if (remaining > 0) {
             startLockoutCountdown(remaining);
         } else {
@@ -410,10 +233,71 @@ public class PinLoginFragment extends Fragment {
         }
     }
 
+    private void promptBiometricUnlock() {
+        if (!isAdded() || getView() == null || !canUseBiometric || isVerifying || currentStoreId == null) {
+            return;
+        }
+        BiometricAuthHelper.authenticate(
+                this,
+                "Buka " + currentStoreName,
+                "Sentuh sensor sidik jari untuk masuk ke aplikasi",
+                new BiometricAuthHelper.Callback() {
+                    @Override
+                    public void onAuthenticated() {
+                        completeBiometricUnlock();
+                    }
+
+                    @Override
+                    public void onFailedAttempt() {
+                        if (!isAdded() || getView() == null) return;
+                        showStatus("Sidik jari tidak cocok. Coba lagi atau masukkan PIN.");
+                    }
+
+                    @Override
+                    public void onFallbackOrCancelled(@Nullable String errorMessage) {
+                        if (!isAdded() || getView() == null) return;
+                        if (errorMessage != null && !errorMessage.trim().isEmpty()) {
+                            showStatus(errorMessage);
+                        }
+                    }
+                });
+    }
+
+    private void completeBiometricUnlock() {
+        final String storeId = currentStoreId;
+        if (storeId == null || isVerifying) return;
+        isVerifying = true;
+        setKeypadEnabled(false);
+        btnBiometricUnlock.setEnabled(false);
+
+        viewModel.runIo(() -> {
+            AuthRepository.PinLoginResult result = viewModel.getAuthRepo().unlockWithBiometric(storeId);
+            if (result.success && result.user != null && result.store != null) {
+                KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
+                        "Buka kunci sidik jari berhasil: " + result.user.fullName, false);
+                viewModel.onLoginSuccess(result.user, result.store);
+                mainHandler.post(() -> {
+                    isVerifying = false;
+                    if (!isAdded() || getView() == null) return;
+                    clearPin();
+                    btnBiometricUnlock.setEnabled(true);
+                });
+                return;
+            }
+            mainHandler.post(() -> {
+                isVerifying = false;
+                if (!isAdded() || getView() == null) return;
+                setKeypadEnabled(lockoutSecondsRemaining == 0);
+                btnBiometricUnlock.setEnabled(true);
+                showStatus(result.message);
+            });
+        });
+    }
+
     private void renderAttemptsMeter() {
         if (containerAttemptsMeter == null) return;
         containerAttemptsMeter.removeAllViews();
-        int failed = selectedUser != null ? Math.max(0, selectedUser.failedAttempts) : 0;
+        int failed = ownerUser != null ? Math.max(0, ownerUser.failedAttempts) : 0;
         int max = PosConstants.MAX_FAILED_PIN_ATTEMPTS;
         int left = Math.max(0, max - failed);
         containerAttemptsMeter.setContentDescription("Sisa " + left + " dari " + max + " percobaan PIN");
@@ -435,7 +319,7 @@ public class PinLoginFragment extends Fragment {
     }
 
     private void appendDigit(@NonNull String digit) {
-        if (selectedUser == null || isVerifying || lockoutSecondsRemaining > 0) return;
+        if (ownerUser == null || isVerifying || lockoutSecondsRemaining > 0) return;
         if (pinBuffer.length() >= PosConstants.PIN_LENGTH) return;
         pinBuffer.append(digit);
         updateDots();
@@ -465,33 +349,33 @@ public class PinLoginFragment extends Fragment {
     }
 
     private void verifyCurrentPin() {
-        final UserEntity user = selectedUser;
+        final UserEntity user = ownerUser;
         if (user == null || isVerifying) return;
         final String enteredPin = pinBuffer.toString();
         isVerifying = true;
         setKeypadEnabled(false);
-        setRoleSelectionEnabled(false);
+        btnBiometricUnlock.setEnabled(false);
 
         viewModel.runIo(() -> {
             AuthRepository.PinLoginResult result =
                     viewModel.getAuthRepo().verifyPinLogin(user.userId, enteredPin);
             if (result.success && result.user != null && result.store != null) {
                 KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
-                        "Login berhasil: " + result.user.fullName + " (" + result.user.role + ")", false);
+                        "Buka kunci PIN berhasil: " + result.user.fullName, false);
                 viewModel.onLoginSuccess(result.user, result.store);
                 mainHandler.post(() -> {
                     isVerifying = false;
                     if (!isAdded() || getView() == null) return;
                     clearPin();
-                    setRoleSelectionEnabled(true);
+                    btnBiometricUnlock.setEnabled(true);
                 });
                 return;
             }
             mainHandler.post(() -> {
                 isVerifying = false;
                 if (!isAdded() || getView() == null) return;
-                setRoleSelectionEnabled(true);
                 clearPin();
+                btnBiometricUnlock.setEnabled(true);
                 if (result.failureReason == AuthRepository.PinLoginFailureReason.LOCKED_OUT
                         && result.remainingLockoutSeconds > 0) {
                     user.failedAttempts = PosConstants.MAX_FAILED_PIN_ATTEMPTS;
@@ -500,7 +384,7 @@ public class PinLoginFragment extends Fragment {
                     }
                     renderAttemptsMeter();
                     KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
-                            "Akun terkunci 30 dtk: " + user.fullName, true);
+                            "Keypad terkunci 30 dtk: " + user.fullName, true);
                     startLockoutCountdown(result.remainingLockoutSeconds);
                 } else {
                     if (result.failureReason == AuthRepository.PinLoginFailureReason.WRONG_PIN) {
@@ -513,12 +397,6 @@ public class PinLoginFragment extends Fragment {
                 }
             });
         });
-    }
-
-    private void setRoleSelectionEnabled(boolean enabled) {
-        if (btnRoleMaster != null) btnRoleMaster.setEnabled(enabled);
-        if (btnRoleKasir != null) btnRoleKasir.setEnabled(enabled);
-        if (containerAccountCards != null) setEnabledRecursive(containerAccountCards, enabled);
     }
 
     private void startLockoutCountdown(int seconds) {
@@ -601,7 +479,7 @@ public class PinLoginFragment extends Fragment {
             return;
         }
         if (!newPin.matches("\\d{4}")) {
-            tvInlineRecError.setText("PIN Master baru wajib tepat 4 digit angka.");
+            tvInlineRecError.setText("PIN baru wajib tepat 4 digit angka.");
             tvInlineRecError.setVisibility(View.VISIBLE);
             return;
         }
@@ -618,10 +496,10 @@ public class PinLoginFragment extends Fragment {
                     if (btnInlineRecSubmit != null) btnInlineRecSubmit.setEnabled(true);
                     if (ok) {
                         Toast.makeText(requireContext(),
-                                "PIN Master berhasil diperbarui! Silakan masuk dengan PIN baru.",
+                                "PIN keamanan berhasil diperbarui! Silakan buka dengan PIN baru.",
                                 Toast.LENGTH_LONG).show();
                         showRecoveryMode(false);
-                        loadStoreAndUsers();
+                        loadStoreAndOwner();
                     } else {
                         tvInlineRecError.setText("Jawaban pemulihan tidak cocok.");
                         tvInlineRecError.setVisibility(View.VISIBLE);

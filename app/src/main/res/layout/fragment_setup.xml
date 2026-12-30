@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modul 0: Setup Wizard 3 Langkah Dokan Warm Flat -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -7,7 +6,6 @@
     android:background="@color/dokan_surface"
     android:orientation="vertical">
 
-    <!-- Header Datar Dokan + Stepper 3 Langkah + Tombol Restore -->
     <LinearLayout
         android:id="@+id/setupHeader"
         android:layout_width="match_parent"
@@ -61,7 +59,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="100% offline · SQLite lokal v3"
+                    android:text="100% offline · 1 pemilik · SQLite lokal v3"
                     android:textColor="@color/dokan_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -80,7 +78,6 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Stepper 3 Langkah dalam Track Dokan Segmented -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -93,43 +90,30 @@
                 android:id="@+id/tvSetupStepInd1"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="@font/open_sans_semibold"
                 android:gravity="center"
                 android:maxLines="1"
-                android:paddingHorizontal="6dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="8dp"
-                android:text="1. Toko"
+                android:text="1. Toko &amp; Keamanan"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvSetupStepInd2"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="@font/open_sans_semibold"
                 android:gravity="center"
                 android:maxLines="1"
-                android:paddingHorizontal="6dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="8dp"
                 android:text="2. Pemulihan"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tvSetupStepInd3"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="@font/open_sans_semibold"
-                android:gravity="center"
-                android:maxLines="1"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="8dp"
-                android:text="3. Kasir"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
@@ -152,7 +136,6 @@
             android:paddingHorizontal="@dimen/form_padding_horizontal"
             android:paddingVertical="@dimen/spacing_md">
 
-            <!-- Pratinjau Kartu Identitas Toko Live -->
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.Dokan.Card"
                 android:layout_width="match_parent"
@@ -201,7 +184,7 @@
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="Pemilik: Master · Plan Free (Lokal)"
+                            android:text="Pemilik · Plan Free · Kunci aktif"
                             android:textColor="@color/dokan_muted"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -219,7 +202,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- LANGKAH 1: Profil Toko & Master -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/setupStep1"
                 style="@style/Widget.Dokan.Card"
@@ -237,7 +219,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/open_sans_bold"
-                        android:text="Identitas toko dan PIN pemilik (Master)"
+                        android:text="Identitas toko dan PIN keamanan"
                         android:textColor="@color/dokan_primary"
                         android:textSize="14sp" />
 
@@ -262,7 +244,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Nama Pemilik (Role Master)">
+                        android:hint="Nama Pemilik">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etSetupOwnerName"
@@ -278,7 +260,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="PIN Master (4 Digit Angka)">
+                        android:hint="PIN Keamanan (4 Digit Angka)">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etSetupMasterPin"
@@ -291,10 +273,54 @@
                             android:textColor="@color/dokan_text" />
                     </com.google.android.material.textfield.TextInputLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="14dp"
+                        android:background="@color/dokan_border" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchSetupAppLock"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:text="Kunci layar saat membuka aplikasi"
+                        android:textColor="@color/dokan_text"
+                        android:textSize="13sp" />
+
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:text="Jika dimatikan, aplikasi langsung masuk ke Meja Kasir tanpa layar kunci. PIN tetap dipakai untuk konfirmasi backup dan reset."
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchSetupBiometric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:checked="false"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:text="Buka kunci dengan Sidik Jari"
+                        android:textColor="@color/dokan_text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvSetupBiometricHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Memeriksa sensor sidik jari perangkat..."
+                        android:textColor="@color/dokan_muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
                         android:fontFamily="@font/open_sans_semibold"
                         android:text="Paket operasional"
                         android:textColor="@color/dokan_muted"
@@ -327,7 +353,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- LANGKAH 2: Pemulihan Offline -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/setupStep2"
                 style="@style/Widget.Dokan.Card"
@@ -346,7 +371,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/open_sans_bold"
-                        android:text="Pemulihan PIN Master tanpa internet"
+                        android:text="Pemulihan PIN tanpa internet"
                         android:textColor="@color/dokan_primary"
                         android:textSize="14sp" />
 
@@ -354,7 +379,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Digunakan bila suatu saat lupa PIN Master. Jawaban disimpan terenkripsi lokal."
+                        android:text="Digunakan bila suatu saat lupa PIN keamanan. Jawaban disimpan terenkripsi lokal."
                         android:textColor="@color/dokan_muted"
                         android:textSize="12sp" />
 
@@ -392,73 +417,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- LANGKAH 3: Akun Kasir Pertama (Opsional) -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/setupStep3"
-                style="@style/Widget.Dokan.Card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="@dimen/card_padding">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/open_sans_bold"
-                        android:text="Akun kasir pertama (opsional)"
-                        android:textColor="@color/dokan_primary"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Kasir dibatasi 3 tab (Kasir, Barang, Riwayat baca-saja) tanpa akses Profil dan Void. Boleh dikosongkan dan ditambah nanti."
-                        android:textColor="@color/dokan_muted"
-                        android:textSize="12sp" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Dokan.TextInputLayout"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:hint="Nama Kasir (opsional)">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/etSetupCashierName"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="textPersonName|textCapWords"
-                            android:maxLines="1"
-                            android:textColor="@color/dokan_text" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Dokan.TextInputLayout"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:hint="PIN Kasir 4 Digit (opsional)">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/etSetupCashierPin"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:fontFeatureSettings="tnum"
-                            android:inputType="numberPassword"
-                            android:maxLength="4"
-                            android:maxLines="1"
-                            android:textColor="@color/dokan_text" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
             <TextView
                 android:id="@+id/tvSetupError"
                 android:layout_width="match_parent"
@@ -471,7 +429,6 @@
                 android:textSize="13sp"
                 android:visibility="gone" />
 
-            <!-- Navigasi Langkah Wizard -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

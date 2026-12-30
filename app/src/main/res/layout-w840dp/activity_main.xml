@@ -151,7 +151,7 @@
                     android:minWidth="0dp"
                     android:minHeight="@dimen/touch_target_min"
                     android:paddingHorizontal="14dp"
-                    android:text="Ganti shift"
+                    android:text="Kunci layar"
                     android:textColor="@color/dokan_text"
                     android:textSize="12sp"
                     app:cornerRadius="@dimen/radius_button"

@@ -34,7 +34,6 @@ import com.google.android.material.navigationrail.NavigationRailView;
 import com.nata.pos.core.data.local.entity.StoreEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.domain.AppTab;
-import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.demo.ui.auth.PinLoginFragment;
 import com.nata.pos.demo.ui.barang.BarangFragment;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
@@ -59,8 +58,8 @@ public class MainActivity extends AppCompatActivity {
     private static final float FONT_SCALE_LARGE = 1.12f;
 
     private static final String[][] TOUR_STEPS = {
-        {"Setup 3 langkah yang fokus", "Atur identitas toko dan PIN Master di langkah 1, pertanyaan pemulihan offline di langkah 2, lalu akun kasir opsional di langkah 3."},
-        {"Ganti shift PIN & pemulihan inline", "Pilih peran Master atau Kasir lalu ketuk 4 digit PIN. Salah 5 kali mengunci keypad 30 detik; lupa PIN Master dipulihkan langsung tanpa internet."},
+        {"Setup 2 langkah yang ringkas", "Atur identitas toko, PIN 4 digit, opsi kunci layar & sidik jari di langkah 1, lalu pertanyaan pemulihan offline di langkah 2."},
+        {"Kunci PIN 4 digit & Sidik Jari", "Buka aplikasi lewat PIN 4 digit atau sidik jari perangkat. Salah 5 kali mengunci keypad 30 detik; kunci layar juga bisa dimatikan di Profil."},
         {"Kasir cepat: Tunai dan Catat Kasbon", "Gunakan segmented toggle Penjualan Tunai atau Catat Kasbon di atas katalog, cari lewat FTS4, dan sesuaikan jumlah langsung dengan stepper inline."},
         {"Multi-satuan langsung di baris produk", "Produk eceran dan grosir (seperti Botol dan Dus) menampilkan tombol satuan langsung di katalog tanpa membuka dialog tambahan."},
         {"Scanner barcode jeda 2 detik (FR-05)", "Ikon Scan di header membuka viewfinder dengan proteksi anti-dobel-scan 2 detik dan ringkasan keranjang aktif."},
@@ -68,7 +67,7 @@ public class MainActivity extends AppCompatActivity {
         {"Barang, stok tipis, dan FAB tambah", "Saring Semua, Stok Tipis, atau Expired dalam 1 ketuk, lihat status stok jelas, lalu tambah barang baru lewat tombol + di sudut kanan bawah."},
         {"Daftar kulakan & impor massal CSV", "Buka Kulakan untuk melihat barang menipis, estimasi modal, kirim pesan WA supplier, dan catat restock massal sekaligus."},
         {"Riwayat transaksi & buku kasbon", "Beralih cepat antara Riwayat Transaksi dan Buku Kasbon. Catat cicilan atau Bayar Lunas dengan bukti cetak ESC/POS dan kirim WA."},
-        {"Hub Profil Master 3 kolom", "Pantau Omzet, Laba Bersih Akrual, dan Kasbon di bagian atas, lalu buka seluruh menu pengaturan toko, printer, backup DB v3, dan tema Terang/Gelap."}
+        {"Hub Profil & Pengaturan Keamanan", "Pantau Omzet, Laba Bersih Akrual, dan Kasbon di bagian atas, lalu atur keamanan PIN & sidik jari, printer, backup DB v3, dan tema Terang/Gelap."}
     };
 
     private PosAppViewModel viewModel;
@@ -82,6 +81,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvTopUserRole;
     @Nullable private ImageButton btnTopScanBarcode;
     private ImageButton btnTopResetCart;
+    private MaterialButton btnTopLogout;
     private NavigationBarView bottomNavigation;
 
     private View tourOverlayRoot;
@@ -158,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
         btnTopScanBarcode = findViewById(R.id.btnTopScanBarcode);
         btnTopResetCart = findViewById(R.id.btnTopResetCart);
         bottomNavigation = findViewById(R.id.bottomNavigation);
-        MaterialButton btnTopLogout = findViewById(R.id.btnTopLogout);
+        btnTopLogout = findViewById(R.id.btnTopLogout);
 
         tourOverlayRoot = findViewById(R.id.tourOverlayRoot);
         tvTourStepPill = findViewById(R.id.tvTourStepPill);
@@ -194,8 +194,9 @@ public class MainActivity extends AppCompatActivity {
         });
         viewModel.getCurrentUser().observe(this, user -> {
             renderHeaderMeta(viewModel.getStoreValue());
-            applyRbacNavigation(user);
+            applyNavigationVisibility(user);
         });
+        viewModel.getAppLockEnabled().observe(this, enabled -> updateHeaderActionButtons());
         viewModel.getSelectedTab().observe(this, tab -> {
             if (viewModel.getScreenRoute().getValue() == PosAppViewModel.ScreenRoute.MAIN && tab != null) {
                 renderTab(tab);
@@ -329,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
             if (topAppBarDivider != null) topAppBarDivider.setVisibility(View.VISIBLE);
             bottomNavContainer.setVisibility(View.VISIBLE);
             setDarkStatusBar(false);
-            applyRbacNavigation(viewModel.getUserValue());
+            applyNavigationVisibility(viewModel.getUserValue());
             refreshLowStockNavBadge();
             AppTab tab = viewModel.getSelectedTab().getValue();
             renderTab(tab != null ? tab : AppTab.KASIR);
@@ -344,7 +345,7 @@ public class MainActivity extends AppCompatActivity {
         }
         UserEntity user = viewModel.getUserValue();
         if (user != null) {
-            tvTopUserRole.setText("Shift " + user.fullName + " · " + user.role);
+            tvTopUserRole.setText("Pemilik · " + user.fullName);
         }
     }
 
@@ -377,13 +378,16 @@ public class MainActivity extends AppCompatActivity {
             btnTopScanBarcode.setVisibility(onKasir ? View.VISIBLE : View.GONE);
         }
         btnTopResetCart.setVisibility(onKasir && hasItems ? View.VISIBLE : View.GONE);
+        if (btnTopLogout != null) {
+            btnTopLogout.setVisibility(viewModel.isAppLockEnabledValue() ? View.VISIBLE : View.GONE);
+        }
     }
 
-    private void applyRbacNavigation(UserEntity user) {
+    private void applyNavigationVisibility(UserEntity user) {
         if (user == null) return;
         MenuItem profilItem = bottomNavigation.getMenu().findItem(R.id.nav_profil);
         if (profilItem != null) {
-            profilItem.setVisible(RbacGuard.canAccessTab(user.role, AppTab.PROFIL));
+            profilItem.setVisible(true);
         }
     }
 
@@ -396,18 +400,10 @@ public class MainActivity extends AppCompatActivity {
         else if (id == R.id.nav_profil) target = AppTab.PROFIL;
         else return false;
 
-        boolean allowed = viewModel.selectTab(target);
-        if (!allowed) {
-            Toast.makeText(this, "Akses ditolak: menu Profil khusus Role Master.", Toast.LENGTH_SHORT).show();
-        }
-        return allowed;
+        return viewModel.selectTab(target);
     }
 
     private void renderTab(@NonNull AppTab tab) {
-        UserEntity user = viewModel.getUserValue();
-        if (user != null && !RbacGuard.canAccessTab(user.role, tab)) {
-            tab = AppTab.KASIR;
-        }
         if (renderedTab == tab) return;
         renderedTab = tab;
 
@@ -470,13 +466,13 @@ public class MainActivity extends AppCompatActivity {
     private void confirmLogout() {
         dismissActiveDialog();
         UserEntity user = viewModel.getUserValue();
-        String name = user != null ? user.fullName : "Pengguna";
+        String name = user != null ? user.fullName : "Pemilik";
         activeDialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("Kunci layar / Ganti Shift")
-                .setMessage("Akhiri sesi " + name + " dan kembali ke layar PIN?")
+                .setTitle("Kunci layar aplikasi?")
+                .setMessage("Kunci sesi " + name + " dan kembali ke layar PIN / Sidik Jari?")
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton("Keluar", (d, w) -> {
-                    KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION, "Sesi berakhir: " + name, false);
+                .setPositiveButton("Kunci", (d, w) -> {
+                    KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION, "Layar dikunci: " + name, false);
                     viewModel.logoutToPinScreen();
                 })
                 .show();

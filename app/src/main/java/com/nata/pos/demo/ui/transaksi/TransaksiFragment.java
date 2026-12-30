@@ -36,7 +36,6 @@ import com.nata.pos.core.data.local.entity.StoreEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.repository.TransactionRepository;
 import com.nata.pos.core.domain.AppTab;
-import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.KasbonReceiptFormatter;
 import com.nata.pos.core.service.ReceiptFormatter;
 import com.nata.pos.core.util.ChunkedQuery;
@@ -135,16 +134,11 @@ public class TransaksiFragment extends Fragment {
         btnShowMonth = view.findViewById(R.id.btnTransaksiShowMonth);
         detailHost = view.findViewById(R.id.containerTrxDetailHost);
 
-        UserEntity user = viewModel.getUserValue();
-        boolean isMaster = user != null && RbacGuard.canAccessProfile(user.role);
         if (tvRolePill != null) {
-            tvRolePill.setText(isMaster ? "Master" : "Baca-saja (Kasir)");
-            tvRolePill.setBackgroundResource(isMaster ? R.drawable.bg_badge_primary_soft : R.drawable.bg_badge_warning);
-            tvRolePill.setTextColor(requireContext().getColor(
-                    isMaster ? R.color.dokan_primary : R.color.dokan_warning));
+            tvRolePill.setVisibility(View.GONE);
         }
         if (btnJumpToProfit != null) {
-            btnJumpToProfit.setVisibility(isMaster ? View.VISIBLE : View.GONE);
+            btnJumpToProfit.setVisibility(View.VISIBLE);
             btnJumpToProfit.setOnClickListener(v -> viewModel.selectTab(AppTab.PROFIL));
         }
 
@@ -451,9 +445,8 @@ public class TransaksiFragment extends Fragment {
             @NonNull TransactionRepository.TransactionDetail detail,
             @Nullable Runnable onDismissAfterVoid) {
         UserEntity user = viewModel.getUserValue();
-        boolean isMaster = user != null && RbacGuard.canVoidTransaction(user.role);
         boolean isVoid = PosConstants.TransactionStatus.VOID.equals(detail.transaction.status);
-        boolean canVoid = isMaster && !isVoid;
+        boolean canVoid = user != null && !isVoid;
 
         TextView tvInvoice = root.findViewById(R.id.tvDetailInvoiceNo);
         TextView tvBadge = root.findViewById(R.id.tvDetailStatusBadge);
@@ -492,7 +485,9 @@ public class TransaksiFragment extends Fragment {
 
         btnOpenVoid.setVisibility(canVoid ? View.VISIBLE : View.GONE);
         panelInlineVoid.setVisibility(View.GONE);
-        tvKasirReadOnly.setVisibility(!isVoid && !isMaster ? View.VISIBLE : View.GONE);
+        if (tvKasirReadOnly != null) {
+            tvKasirReadOnly.setVisibility(View.GONE);
+        }
 
         btnOpenVoid.setOnClickListener(v -> {
             btnOpenVoid.setVisibility(View.GONE);

@@ -49,7 +49,6 @@ import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.core.data.local.entity.TransactionItemEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.repository.CheckoutRepository;
-import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.LocalBackupService;
 import com.nata.pos.core.service.ProfitLossReportService;
 import com.nata.pos.core.service.ReceiptFormatter;
@@ -58,6 +57,7 @@ import com.nata.pos.core.util.TimeProvider;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
+import com.nata.pos.demo.ui.auth.BiometricAuthHelper;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.ReportPdfExporter;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
@@ -82,8 +82,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public class ProfilFragment extends Fragment {
     private enum OwnerPanel {
         PROFIT_LOSS("Laporan laba/rugi akrual"),
-        STORE_PIN("Akun toko & PIN Master"),
-        CASHIERS("Akun kasir"),
+        STORE_PIN("Identitas toko & aset"),
+        SECURITY_LOCK("Keamanan, PIN & Sidik Jari"),
         AUDIT_LOGS("Log aktivitas stok & harga (BR-02)"),
         RECEIPT_TEMPLATE("Template struk (58mm / 80mm)"),
         BLUETOOTH("Scanner & printer Bluetooth"),
@@ -113,10 +113,11 @@ public class ProfilFragment extends Fragment {
     private TextView tvKpiProfit;
     private TextView tvKpiDebt;
     private TextView tvMenuLabaSub;
-    private TextView tvMenuCashierSub;
+    private TextView tvMenuSecuritySub;
     private TextView tvMenuReceiptSub;
     private TextView tvMenuPrinterSub;
     private TextView tvMenuDiagSub;
+    private MaterialButton btnProfilLogout;
     @Nullable private MaterialButton btnThemeLight;
     @Nullable private MaterialButton btnThemeDark;
     @Nullable private MaterialButton btnThemeSystem;
@@ -164,10 +165,6 @@ public class ProfilFragment extends Fragment {
         if (user == null) {
             return;
         }
-        if (!RbacGuard.canAccessProfile(user.role)) {
-            Toast.makeText(requireContext(), "Akses ditolak: menu Profil khusus Role Master.", Toast.LENGTH_LONG).show();
-            return;
-        }
 
         profilMenuPane = view.findViewById(R.id.profilMenuPane);
         profilDetailPane = view.findViewById(R.id.profilDetailPane);
@@ -184,10 +181,11 @@ public class ProfilFragment extends Fragment {
         tvKpiProfit = view.findViewById(R.id.tvProfilKpiProfit);
         tvKpiDebt = view.findViewById(R.id.tvProfilKpiDebt);
         tvMenuLabaSub = view.findViewById(R.id.tvMenuLabaSub);
-        tvMenuCashierSub = view.findViewById(R.id.tvMenuCashierSub);
+        tvMenuSecuritySub = view.findViewById(R.id.tvMenuSecuritySub);
         tvMenuReceiptSub = view.findViewById(R.id.tvMenuReceiptSub);
         tvMenuPrinterSub = view.findViewById(R.id.tvMenuPrinterSub);
         tvMenuDiagSub = view.findViewById(R.id.tvMenuDiagSub);
+        btnProfilLogout = view.findViewById(R.id.btnProfilLogout);
         btnThemeLight = view.findViewById(R.id.btnThemeLight);
         btnThemeDark = view.findViewById(R.id.btnThemeDark);
         btnThemeSystem = view.findViewById(R.id.btnThemeSystem);
@@ -197,7 +195,7 @@ public class ProfilFragment extends Fragment {
         menuRows.clear();
         menuRows.put(OwnerPanel.PROFIT_LOSS, view.findViewById(R.id.menuLaporanLaba));
         menuRows.put(OwnerPanel.STORE_PIN, view.findViewById(R.id.menuStoreAndPin));
-        menuRows.put(OwnerPanel.CASHIERS, view.findViewById(R.id.menuCashiers));
+        menuRows.put(OwnerPanel.SECURITY_LOCK, view.findViewById(R.id.menuSecurityLock));
         menuRows.put(OwnerPanel.AUDIT_LOGS, view.findViewById(R.id.menuAuditLog));
         menuRows.put(OwnerPanel.RECEIPT_TEMPLATE, view.findViewById(R.id.menuReceiptTemplate));
         menuRows.put(OwnerPanel.BLUETOOTH, view.findViewById(R.id.menuBluetoothPrinter));
@@ -224,7 +222,13 @@ public class ProfilFragment extends Fragment {
         if (menuResetStore != null) {
             menuResetStore.setOnClickListener(v -> showResetStoreDialog());
         }
-        view.findViewById(R.id.btnProfilLogout).setOnClickListener(v -> viewModel.logoutToPinScreen());
+        btnProfilLogout.setOnClickListener(v -> {
+            if (viewModel.isAppLockEnabledValue()) {
+                viewModel.logoutToPinScreen();
+            } else {
+                openOwnerPanel(OwnerPanel.SECURITY_LOCK, true);
+            }
+        });
         View btnBack = view.findViewById(R.id.btnProfilBack);
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> closePhoneSubpage());
@@ -323,8 +327,8 @@ public class ProfilFragment extends Fragment {
             case STORE_PIN:
                 bindStoreAndPinView(mountInHost(inflater, R.layout.sheet_store_pin));
                 break;
-            case CASHIERS:
-                bindCashiersView(mountInHost(inflater, R.layout.sheet_cashiers));
+            case SECURITY_LOCK:
+                bindSecurityLockView(mountInHost(inflater, R.layout.sheet_security_lock));
                 break;
             case AUDIT_LOGS:
                 bindAuditLogsView(mountInHost(inflater, R.layout.sheet_audit_logs));
@@ -407,11 +411,9 @@ public class ProfilFragment extends Fragment {
         YearMonth ym = YearMonth.now();
         viewModel.runIo(() -> {
             StoreEntity freshStore = viewModel.getDatabase().storeDao().getById(store.storeId);
-            List<UserEntity> allUsers = viewModel.getDatabase().userDao().getAllForStore(store.storeId);
-            int cashierCount = 0;
-            for (UserEntity u : allUsers) {
-                if (PosConstants.UserRole.KASIR.equals(u.role)) cashierCount++;
-            }
+            boolean lockEnabled = viewModel.getAuthRepo().isAppLockEnabled();
+            boolean bioEnabled = viewModel.getAuthRepo().isBiometricEnabled();
+            viewModel.setAppLockEnabledInMemory(lockEnabled);
             ProfitLossReportService.MonthlyProfitLossReport rep = viewModel.getReportService()
                     .generateMonthlyReport(store.storeId, user.userId, user.role, ym.getYear(), ym.getMonthValue());
             String savedPrinter = viewModel.getDatabase().localSettingDao()
@@ -419,7 +421,6 @@ public class ProfilFragment extends Fragment {
             StoreEntity effectiveStore = freshStore != null ? freshStore : store;
             Bitmap logoBmp = StoreMediaHelper.loadStoredBitmap(appContext, effectiveStore.logoPath, 256);
 
-            int finalCashiers = cashierCount;
             mainHandler.post(() -> {
                 if (!isAdded() || getView() == null || seq != hubSeq.get()) return;
                 StoreEntity s = effectiveStore;
@@ -435,7 +436,7 @@ public class ProfilFragment extends Fragment {
                     }
                 }
                 tvHeroStore.setText(s.storeName);
-                tvHeroMeta.setText(user.fullName + " (Master) · Plan " + s.planType + " · Offline");
+                tvHeroMeta.setText("Pemilik · " + user.fullName + " · Plan " + s.planType + " · Offline");
                 if (tvKpiOmzet != null) {
                     tvKpiOmzet.setText(CurrencyFormatter.formatRupiah(rep.grossRevenue));
                 }
@@ -449,7 +450,11 @@ public class ProfilFragment extends Fragment {
                     tvKpiDebt.setText(CurrencyFormatter.formatRupiah(rep.uncollectedReceivables));
                 }
                 tvMenuLabaSub.setText(rep.periodLabel);
-                tvMenuCashierSub.setText(finalCashiers + " akun");
+                String secLabel = !lockEnabled ? "Kunci mati" : (bioEnabled ? "PIN + Sidik jari" : "Kunci PIN");
+                tvMenuSecuritySub.setText(secLabel);
+                if (btnProfilLogout != null) {
+                    btnProfilLogout.setText(lockEnabled ? "Kunci layar" : "Aktifkan kunci layar");
+                }
                 tvMenuReceiptSub.setText(s.paperSize + "mm · " + s.deviceCode);
                 tvMenuPrinterSub.setText(savedPrinter != null && !savedPrinter.isEmpty()
                         ? savedPrinter
@@ -581,11 +586,11 @@ public class ProfilFragment extends Fragment {
         reload.run();
     }
 
-    /** Panel 2: Akun Toko & Ubah PIN Master 4 Digit (+ Upload Logo & QRIS). */
+    /** Panel 2: Identitas Toko & Aset (Logo & QRIS). */
     private void bindStoreAndPinView(@NonNull View v) {
         StoreEntity store = viewModel.getStoreValue();
-        UserEntity master = viewModel.getUserValue();
-        if (store == null || master == null) return;
+        UserEntity owner = viewModel.getUserValue();
+        if (store == null || owner == null) return;
 
         TextInputEditText etName = v.findViewById(R.id.etStoreName);
         TextInputEditText etAddress = v.findViewById(R.id.etStoreAddress);
@@ -593,8 +598,6 @@ public class ProfilFragment extends Fragment {
         TextInputEditText etMinStock = v.findViewById(R.id.etStoreMinStock);
         TextInputEditText etDeviceCode = v.findViewById(R.id.etStoreDeviceCode);
         TextView tvMediaStatus = v.findViewById(R.id.tvStoreMediaStatus);
-        TextInputEditText etOldPin = v.findViewById(R.id.etOldMasterPin);
-        TextInputEditText etNewPin = v.findViewById(R.id.etNewMasterPin);
 
         etName.setText(store.storeName);
         etAddress.setText(store.address);
@@ -636,7 +639,7 @@ public class ProfilFragment extends Fragment {
             viewModel.runIo(() -> {
                 try {
                     StoreEntity updated = viewModel.getAuthRepo().updateStoreProfile(
-                            master.userId, master.role, store.storeId,
+                            owner.userId, owner.role, store.storeId,
                             newName, readText(etAddress), readText(etPhone), minDef, dev);
                     viewModel.updateStoreInMemory(updated);
                     mainHandler.post(() -> {
@@ -650,38 +653,6 @@ public class ProfilFragment extends Fragment {
                         savingProfile[0] = false;
                         if (!isAdded() || getView() == null) return;
                         btnSaveProfile.setEnabled(true);
-                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                    });
-                }
-            });
-        });
-
-        View btnChangePin = v.findViewById(R.id.btnChangeMasterPin);
-        final boolean[] changingPin = {false};
-        btnChangePin.setOnClickListener(b -> {
-            if (changingPin[0]) return;
-            String oldPin = readText(etOldPin);
-            String newPin = readText(etNewPin);
-            changingPin[0] = true;
-            btnChangePin.setEnabled(false);
-            viewModel.runIo(() -> {
-                try {
-                    UserEntity updatedMaster = viewModel.getAuthRepo()
-                            .changeMasterPin(master.userId, oldPin, newPin);
-                    viewModel.updateUserInMemory(updatedMaster);
-                    mainHandler.post(() -> {
-                        changingPin[0] = false;
-                        if (!isAdded() || getView() == null) return;
-                        btnChangePin.setEnabled(true);
-                        etOldPin.setText("");
-                        etNewPin.setText("");
-                        Toast.makeText(requireContext(), "PIN Master berhasil diperbarui!", Toast.LENGTH_LONG).show();
-                    });
-                } catch (Exception e) {
-                    mainHandler.post(() -> {
-                        changingPin[0] = false;
-                        if (!isAdded() || getView() == null) return;
-                        btnChangePin.setEnabled(true);
                         Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
                     });
                 }
@@ -723,204 +694,146 @@ public class ProfilFragment extends Fragment {
         });
     }
 
-    /** Panel 3: Kelola Akun Kasir. */
-    private void bindCashiersView(@NonNull View v) {
-        StoreEntity store = viewModel.getStoreValue();
-        UserEntity actor = viewModel.getUserValue();
-        if (store == null || actor == null) return;
+    /** Panel 3: Pengaturan Kunci Aplikasi, Sidik Jari, dan Ubah PIN 4 Digit. */
+    private void bindSecurityLockView(@NonNull View v) {
+        UserEntity owner = viewModel.getUserValue();
+        if (owner == null) return;
 
-        LinearLayout container = v.findViewById(R.id.containerSheetCashiers);
-        Runnable[] reload = new Runnable[1];
-        reload[0] = () -> viewModel.runIo(() -> {
-            List<UserEntity> allUsers = viewModel.getDatabase().userDao().getAllForStore(store.storeId);
+        SwitchMaterial swAppLock = v.findViewById(R.id.switchSecAppLock);
+        SwitchMaterial swBiometric = v.findViewById(R.id.switchSecBiometric);
+        TextView tvBioStatus = v.findViewById(R.id.tvSecBiometricStatus);
+        TextInputEditText etOldPin = v.findViewById(R.id.etOldMasterPin);
+        TextInputEditText etNewPin = v.findViewById(R.id.etNewMasterPin);
+        View btnChangePin = v.findViewById(R.id.btnChangeMasterPin);
+
+        BiometricAuthHelper.Availability availability = BiometricAuthHelper.checkAvailability(requireContext());
+        boolean bioReady = availability == BiometricAuthHelper.Availability.READY;
+        tvBioStatus.setText(BiometricAuthHelper.describeAvailability(availability));
+
+        final boolean[] programmaticUpdate = {true};
+        swAppLock.setEnabled(false);
+        swBiometric.setEnabled(false);
+
+        viewModel.runIo(() -> {
+            boolean lockOn = viewModel.getAuthRepo().isAppLockEnabled();
+            boolean bioOn = viewModel.getAuthRepo().isBiometricEnabled();
             mainHandler.post(() -> {
                 if (!isAdded() || getView() == null) return;
-                container.removeAllViews();
-                float d = getResources().getDisplayMetrics().density;
-                int count = 0;
-                for (UserEntity u : allUsers) {
-                    if (!PosConstants.UserRole.KASIR.equals(u.role)) continue;
-                    count++;
-
-                    MaterialCardView card = new MaterialCardView(requireContext());
-                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    clp.bottomMargin = (int) (8 * d);
-                    card.setLayoutParams(clp);
-                    card.setRadius(12f * d);
-                    card.setCardElevation(0f);
-                    card.setCardBackgroundColor(requireContext().getColor(R.color.dokan_panel));
-                    card.setStrokeWidth((int) d);
-                    card.setStrokeColor(requireContext().getColor(R.color.dokan_border));
-
-                    LinearLayout row = new LinearLayout(requireContext());
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    int p = (int) (14 * d);
-                    row.setPadding(p, p, p, p);
-
-                    LinearLayout info = new LinearLayout(requireContext());
-                    info.setOrientation(LinearLayout.VERTICAL);
-                    LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    infoLp.setMarginEnd((int) (8 * d));
-                    info.setLayoutParams(infoLp);
-                    TextView tvName = new TextView(requireContext());
-                    tvName.setText(u.fullName);
-                    tvName.setMaxLines(1);
-                    tvName.setEllipsize(TextUtils.TruncateAt.END);
-                    tvName.setTextColor(requireContext().getColor(R.color.dokan_text));
-                    tvName.setTypeface(null, Typeface.BOLD);
-                    tvName.setTextSize(14f);
-
-                    TextView tvBadge = new TextView(requireContext());
-                    tvBadge.setText(u.isActive ? "Aktif" : "Nonaktif");
-                    tvBadge.setTextSize(11f);
-                    tvBadge.setTypeface(null, Typeface.BOLD);
-                    tvBadge.setTextColor(requireContext().getColor(
-                            u.isActive ? R.color.dokan_success : R.color.dokan_danger));
-                    info.addView(tvName);
-                    info.addView(tvBadge);
-
-                    MaterialButton btnEdit = new MaterialButton(requireContext(), null,
-                            com.google.android.material.R.attr.materialButtonOutlinedStyle);
-                    btnEdit.setText("Edit");
-                    btnEdit.setAllCaps(false);
-                    btnEdit.setCornerRadius((int) (10 * d));
-                    btnEdit.setTextColor(requireContext().getColor(R.color.dokan_text));
-                    btnEdit.setStrokeColor(ColorStateList.valueOf(requireContext().getColor(R.color.dokan_border)));
-                    btnEdit.setMinHeight((int) (48 * d));
-                    btnEdit.setOnClickListener(b -> showEditCashierDialog(store.storeId, actor, u, reload[0]));
-
-                    row.addView(info);
-                    row.addView(btnEdit);
-                    card.addView(row);
-                    container.addView(card);
-                }
-                if (count == 0) {
-                    TextView empty = new TextView(requireContext());
-                    empty.setText("Belum ada akun kasir. Ketuk \"+ Kasir\" untuk membuat akun baru.");
-                    empty.setTextColor(requireContext().getColor(R.color.dokan_muted));
-                    container.addView(empty);
-                }
+                programmaticUpdate[0] = true;
+                swAppLock.setChecked(lockOn);
+                swBiometric.setChecked(lockOn && bioOn && bioReady);
+                swAppLock.setEnabled(true);
+                swBiometric.setEnabled(lockOn && bioReady);
+                programmaticUpdate[0] = false;
             });
         });
 
-        v.findViewById(R.id.btnSheetAddCashier).setOnClickListener(b -> showAddCashierDialog(store.storeId, actor, reload[0]));
-        reload[0].run();
-    }
+        swAppLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (programmaticUpdate[0]) return;
+            if (!isChecked) {
+                programmaticUpdate[0] = true;
+                swBiometric.setChecked(false);
+                swBiometric.setEnabled(false);
+                programmaticUpdate[0] = false;
+            } else {
+                swBiometric.setEnabled(bioReady);
+            }
+            viewModel.setAppLockEnabledInMemory(isChecked);
+            viewModel.runIo(() -> {
+                viewModel.getAuthRepo().setAppLockEnabled(isChecked);
+                mainHandler.post(() -> {
+                    if (!isAdded() || getView() == null) return;
+                    loadHubSummary();
+                    Toast.makeText(requireContext(),
+                            isChecked ? "Kunci layar diaktifkan." : "Kunci layar dimatikan. Aplikasi langsung masuk ke Kasir.",
+                            Toast.LENGTH_SHORT).show();
+                });
+            });
+        });
 
-    private void showAddCashierDialog(@NonNull String storeId, @NonNull UserEntity actor, @NonNull Runnable onDone) {
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(requireContext());
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
-
-        EditText etName = new EditText(requireContext());
-        etName.setHint("Nama Kasir (min. 2 karakter)");
-        box.addView(etName);
-
-        EditText etPin = new EditText(requireContext());
-        etPin.setHint("PIN 4 Digit Angka");
-        etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        box.addView(etPin);
-
-        Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Tambah Akun Kasir")
-                .setView(box)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_save, (d, w) -> viewModel.runIo(() -> {
-                    try {
-                        viewModel.getAuthRepo().createCashierAccount(
-                                actor.userId, actor.role, storeId,
-                                etName.getText().toString().trim(),
-                                etPin.getText().toString().trim());
-                        mainHandler.post(() -> {
-                            if (!isAdded() || getView() == null) return;
-                            Toast.makeText(requireContext(), "Akun kasir berhasil dibuat.", Toast.LENGTH_SHORT).show();
-                            onDone.run();
-                            loadHubSummary();
-                        });
-                    } catch (Exception e) {
-                        mainHandler.post(() -> {
-                            if (!isAdded() || getView() == null) return;
-                            Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                        });
-                    }
-                }))
-                .show();
-        trackDialog(dialog);
-    }
-
-    private void showEditCashierDialog(
-            @NonNull String storeId,
-            @NonNull UserEntity actor,
-            @NonNull UserEntity cashier,
-            @NonNull Runnable onDone) {
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(requireContext());
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
-
-        EditText etName = new EditText(requireContext());
-        etName.setHint("Nama Kasir");
-        etName.setText(cashier.fullName);
-        box.addView(etName);
-
-        EditText etNewPin = new EditText(requireContext());
-        etNewPin.setHint("PIN Baru 4 digit (kosongkan jika tetap)");
-        etNewPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        box.addView(etNewPin);
-
-        SwitchMaterial swActive = new SwitchMaterial(requireContext());
-        swActive.setText("Akun Kasir Aktif");
-        swActive.setChecked(cashier.isActive);
-        box.addView(swActive);
-
-        Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Edit Akun Kasir: " + cashier.fullName)
-                .setView(box)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setNeutralButton("Hapus Permanen", (d, w) -> viewModel.runIo(() -> {
-                    try {
-                        viewModel.getAuthRepo().deleteCashierAccount(actor.userId, actor.role, storeId, cashier.userId);
-                        mainHandler.post(() -> {
-                            if (!isAdded() || getView() == null) return;
-                            Toast.makeText(requireContext(), "Akun kasir dihapus.", Toast.LENGTH_SHORT).show();
-                            onDone.run();
-                            loadHubSummary();
-                        });
-                    } catch (Exception e) {
-                        mainHandler.post(() -> {
-                            if (!isAdded() || getView() == null) return;
-                            Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                        });
-                    }
-                }))
-                .setPositiveButton(R.string.action_save, (d, w) -> {
-                    String nextName = etName.getText().toString().trim();
-                    String nextPin = etNewPin.getText().toString().trim();
-                    boolean nextActive = swActive.isChecked();
-                    viewModel.runIo(() -> {
-                        try {
-                            viewModel.getAuthRepo().updateCashierAccount(
-                                    actor.userId, actor.role, storeId,
-                                    cashier.userId, nextName, nextActive, nextPin);
-                            mainHandler.post(() -> {
-                                if (!isAdded() || getView() == null) return;
-                                Toast.makeText(requireContext(), "Data kasir diperbarui.", Toast.LENGTH_SHORT).show();
-                                onDone.run();
-                                loadHubSummary();
-                            });
-                        } catch (Exception e) {
-                            mainHandler.post(() -> {
-                                if (!isAdded() || getView() == null) return;
-                                Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
+        swBiometric.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (programmaticUpdate[0]) return;
+            if (!isChecked) {
+                viewModel.runIo(() -> {
+                    viewModel.getAuthRepo().setBiometricEnabled(false);
+                    mainHandler.post(() -> {
+                        if (!isAdded() || getView() == null) return;
+                        loadHubSummary();
+                        Toast.makeText(requireContext(), "Buka kunci sidik jari dimatikan.", Toast.LENGTH_SHORT).show();
+                    });
+                });
+                return;
+            }
+            // Minta verifikasi sidik jari nyata sebelum mengaktifkan fitur biometrik.
+            BiometricAuthHelper.authenticate(
+                    this,
+                    "Aktifkan Sidik Jari",
+                    "Sentuh sensor untuk mengonfirmasi sidik jari pemilik",
+                    new BiometricAuthHelper.Callback() {
+                        @Override
+                        public void onAuthenticated() {
+                            viewModel.setAppLockEnabledInMemory(true);
+                            viewModel.runIo(() -> {
+                                viewModel.getAuthRepo().setBiometricEnabled(true);
+                                mainHandler.post(() -> {
+                                    if (!isAdded() || getView() == null) return;
+                                    loadHubSummary();
+                                    Toast.makeText(requireContext(),
+                                            "Sidik jari aktif untuk membuka layar kunci.",
+                                            Toast.LENGTH_SHORT).show();
+                                });
                             });
                         }
+
+                        @Override
+                        public void onFailedAttempt() {
+                            if (!isAdded()) return;
+                            Toast.makeText(requireContext(), "Sidik jari tidak cocok. Coba lagi.", Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onFallbackOrCancelled(@Nullable String errorMessage) {
+                            if (!isAdded() || getView() == null) return;
+                            programmaticUpdate[0] = true;
+                            swBiometric.setChecked(false);
+                            programmaticUpdate[0] = false;
+                            if (errorMessage != null && !errorMessage.trim().isEmpty()) {
+                                Toast.makeText(requireContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                            }
+                        }
                     });
-                })
-                .show();
-        trackDialog(dialog);
+        });
+
+        final boolean[] changingPin = {false};
+        btnChangePin.setOnClickListener(b -> {
+            if (changingPin[0]) return;
+            String oldPin = readText(etOldPin);
+            String newPin = readText(etNewPin);
+            changingPin[0] = true;
+            btnChangePin.setEnabled(false);
+            viewModel.runIo(() -> {
+                try {
+                    UserEntity updatedOwner = viewModel.getAuthRepo()
+                            .changeMasterPin(owner.userId, oldPin, newPin);
+                    viewModel.updateUserInMemory(updatedOwner);
+                    mainHandler.post(() -> {
+                        changingPin[0] = false;
+                        if (!isAdded() || getView() == null) return;
+                        btnChangePin.setEnabled(true);
+                        etOldPin.setText("");
+                        etNewPin.setText("");
+                        Toast.makeText(requireContext(), "PIN keamanan berhasil diperbarui!", Toast.LENGTH_LONG).show();
+                    });
+                } catch (Exception e) {
+                    mainHandler.post(() -> {
+                        changingPin[0] = false;
+                        if (!isAdded() || getView() == null) return;
+                        btnChangePin.setEnabled(true);
+                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        });
     }
 
     /** Panel 4: Timeline Log Aktivitas Stok & Harga (BR-02). */
@@ -1228,8 +1141,10 @@ public class ProfilFragment extends Fragment {
                     Instant.now().toString(), 10_000L, 10_000L, 10_000L, PosConstants.PaymentMethod.TUNAI);
             TransactionItemEntity mockItem = new TransactionItemEntity(
                     "i", "test", "p", "Uji Cetak Thermal", "Pcs", 1, 1, 10_000L, 8_000L, 0L, 10_000L);
+            UserEntity owner = viewModel.getUserValue();
+            String ownerLabel = owner != null ? owner.fullName : "Pemilik";
             byte[] bytes = ReceiptFormatter.buildEscPosBytes(
-                    new CheckoutRepository.CheckoutReceipt(mockTrx, Collections.singletonList(mockItem), store, "Master", null),
+                    new CheckoutRepository.CheckoutReceipt(mockTrx, Collections.singletonList(mockItem), store, ownerLabel, null),
                     null);
             KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION,
                     "Test Print ESC/POS " + store.paperSize + "mm (" + bytes.length + " bytes)", false);
@@ -1451,7 +1366,7 @@ public class ProfilFragment extends Fragment {
         if (user == null) return;
 
         EditText etPin = new EditText(requireContext());
-        etPin.setHint("Konfirmasi PIN Master (4 digit)");
+        etPin.setHint("Konfirmasi PIN (4 digit)");
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         etPin.setPadding(pad, pad, pad, pad);
@@ -1462,7 +1377,7 @@ public class ProfilFragment extends Fragment {
                         + "\nProduk: " + summary.productCount
                         + " · Transaksi: " + summary.transactionCount
                         + " · Kasbon: " + summary.kasbonCount
-                        + "\n\nSeluruh data lokal saat ini akan ditimpa dalam 1 transaksi ACID. Masukkan PIN Master:")
+                        + "\n\nSeluruh data lokal saat ini akan ditimpa dalam 1 transaksi ACID. Masukkan PIN 4 digit:")
                 .setView(etPin)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton("Restore Sekarang", (d, w) -> {
@@ -1473,6 +1388,7 @@ public class ProfilFragment extends Fragment {
                         try {
                             LocalBackupService.BackupRestoreResult res = viewModel.getBackupService()
                                     .restoreBackupJson(rawJson, user.userId, user.role, pin);
+                            viewModel.setAppLockEnabledInMemory(true);
                             viewModel.onLoginSuccess(res.masterUser, res.store);
                             mainHandler.post(() -> {
                                 isRestoringOrResetting = false;
@@ -1499,14 +1415,14 @@ public class ProfilFragment extends Fragment {
         if (user == null || isRestoringOrResetting) return;
 
         EditText etPin = new EditText(requireContext());
-        etPin.setHint("Masukkan PIN Master (4 digit)");
+        etPin.setHint("Masukkan PIN (4 digit)");
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         etPin.setPadding(pad, pad, pad, pad);
 
         Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Konfirmasi Reset Data Toko Lokal")
-                .setMessage("PERINGATAN: Seluruh produk, transaksi, kasbon, dan akun akan dihapus permanen dalam 1 transaksi ACID. Masukkan PIN Master 4 digit:")
+                .setMessage("PERINGATAN: Seluruh produk, transaksi, kasbon, dan akun akan dihapus permanen dalam 1 transaksi ACID. Masukkan PIN 4 digit:")
                 .setView(etPin)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton("Reset Permanen", (d, w) -> {
