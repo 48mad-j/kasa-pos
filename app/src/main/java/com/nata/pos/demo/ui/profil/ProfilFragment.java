@@ -89,7 +89,7 @@ public class ProfilFragment extends Fragment {
         AUDIT_LOGS("Riwayat Aktivitas Stok & Harga"),
         RECEIPT_TEMPLATE("Template Struk (58mm / 80mm)"),
         BLUETOOTH("Scanner & Printer Bluetooth"),
-        BACKUP_PLAN("Cadangan Data & Paket"),
+        BACKUP("Cadangan Data"),
         DIAGNOSTICS("Log Gangguan Aplikasi");
 
         final String title;
@@ -206,7 +206,7 @@ public class ProfilFragment extends Fragment {
         menuRows.put(OwnerPanel.AUDIT_LOGS, view.findViewById(R.id.menuAuditLog));
         menuRows.put(OwnerPanel.RECEIPT_TEMPLATE, view.findViewById(R.id.menuReceiptTemplate));
         menuRows.put(OwnerPanel.BLUETOOTH, view.findViewById(R.id.menuBluetoothPrinter));
-        menuRows.put(OwnerPanel.BACKUP_PLAN, view.findViewById(R.id.menuBackupPlan));
+        menuRows.put(OwnerPanel.BACKUP, view.findViewById(R.id.menuBackup));
         menuRows.put(OwnerPanel.DIAGNOSTICS, view.findViewById(R.id.menuDiagnostics));
 
         for (Map.Entry<OwnerPanel, View> entry : menuRows.entrySet()) {
@@ -351,8 +351,8 @@ public class ProfilFragment extends Fragment {
             case BLUETOOTH:
                 bindBluetoothPrinterView(mountInHost(inflater, R.layout.sheet_bluetooth));
                 break;
-            case BACKUP_PLAN:
-                bindBackupAndPlanView(mountInHost(inflater, R.layout.sheet_backup_plan));
+            case BACKUP:
+                bindBackupView(mountInHost(inflater, R.layout.sheet_backup));
                 break;
             case DIAGNOSTICS:
                 bindDiagnosticsView(mountInHost(inflater, R.layout.sheet_diagnostics));
@@ -448,7 +448,7 @@ public class ProfilFragment extends Fragment {
                     }
                 }
                 tvHeroStore.setText(s.storeName);
-                tvHeroMeta.setText("Pemilik · " + user.fullName + " · Plan " + s.planType + " · Offline");
+                tvHeroMeta.setText("Pemilik · " + user.fullName + " · Offline Lokal");
                 if (tvKpiOmzet != null) {
                     tvKpiOmzet.setText(CurrencyFormatter.formatRupiah(rep.grossRevenue));
                 }
@@ -1193,24 +1193,9 @@ public class ProfilFragment extends Fragment {
         v.post(loadPrinterState[0]);
     }
 
-    /** Panel 7: Backup Lokal JSON (DB v4), Paket Free/Pro, & Reset Toko. */
-    private void bindBackupAndPlanView(@NonNull View v) {
-        StoreEntity store = viewModel.getStoreValue();
-        if (store == null) return;
-
-        boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-        TextView tvFreeBadge = v.findViewById(R.id.tvBadgePlanFree);
-        TextView tvProBadge = v.findViewById(R.id.tvBadgePlanPro);
-        if (isPro) {
-            tvFreeBadge.setText("Tersedia");
-            tvFreeBadge.setBackgroundResource(R.drawable.bg_dokan_segmented);
-            tvFreeBadge.setTextColor(requireContext().getColor(R.color.dokan_muted_on_soft));
-            tvProBadge.setText("Aktif");
-            tvProBadge.setBackgroundResource(R.drawable.bg_badge_success);
-            tvProBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
-        } else {
-            tvFreeBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
-        }
+    /** Panel 7: Backup Lokal JSON (DB v4) & Reset Toko. */
+    private void bindBackupView(@NonNull View v) {
+        if (viewModel.getStoreValue() == null) return;
 
         v.findViewById(R.id.btnBackupExport).setOnClickListener(b -> startBackupExport());
         v.findViewById(R.id.btnBackupRestore).setOnClickListener(b -> {

@@ -559,7 +559,7 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/menuBackupPlan"
+                    android:id="@+id/menuBackup"
                     style="@style/Widget.Dokan.Card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"

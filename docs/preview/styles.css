@@ -865,41 +865,6 @@ body.vp-wide .device-frame {
   gap: 12px;
 }
 
-.plan-pick-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.plan-pick-card {
-  padding: 12px;
-  border-radius: 12px;
-  border: 1.5px solid var(--ink-rule);
-  background: var(--paper-canvas);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.plan-pick-card strong {
-  font-size: 13px;
-}
-
-.plan-pick-card span {
-  font-size: 11px;
-  color: var(--ink-muted);
-}
-
-.plan-pick-card.is-selected {
-  background: var(--indigo-wash);
-  border-color: var(--indigo-stamp);
-}
-
-.plan-pick-card.is-selected strong {
-  color: var(--indigo-stamp);
-}
-
 .wizard-nav-row {
   display: flex;
   gap: 10px;

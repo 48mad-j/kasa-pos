@@ -21,7 +21,6 @@ import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.core.data.local.entity.TransactionItemEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
@@ -743,15 +742,14 @@ public class StressAndRegressionTest {
     }
 
     @Test
-    public void regression_voidMultiUnitProSync_singleProductSnapshotAndStockOverflowGuard() {
-        // Beralih ke Plan PRO untuk menguji antrean sync_queue pada Void multi-satuan
+    public void regression_voidMultiUnitOffline_restoresExactStockAndGuardsOverflow() {
         backupService.resetLocalStore(master.userId, master.role, "1234");
-        StoreEntity proStore = authRepo.completeFirstTimeSetup(
-                "Toko Void PRO", "Bos", "1234", "Tanya?", "jawab",
-                PosConstants.PlanType.PRO, null, null);
-        UserEntity proMaster = db.userDao().getActiveForStoreByRole(proStore.storeId, PosConstants.UserRole.MASTER).get(0);
+        StoreEntity localStore = authRepo.completeFirstTimeSetup(
+                "Toko Void Offline", "Bos", "1234", "Tanya?", "jawab",
+                PosConstants.PlanType.FREE, null, null);
+        UserEntity localMaster = db.userDao().getActiveForStoreByRole(localStore.storeId, PosConstants.UserRole.MASTER).get(0);
         ProductWithUnits item = inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
-                proStore.storeId, proMaster.userId, proMaster.role, null,
+                localStore.storeId, localMaster.userId, localMaster.role, null,
                 "Air Mineral", null, "Minuman", "Botol",
                 2_000L, 3_000L, 100, 5, null,
                 Collections.singletonList(new InventoryRepository.ProductUnitDraft(null, "Dus", 24, 65_000L))));
@@ -761,37 +759,26 @@ public class StressAndRegressionTest {
         // Jual 1 Dus (24) + 2 Botol (2) pada 1 nota -> stok sisa 74
         CheckoutRepository.CheckoutReceipt sale = checkoutRepo.processCheckout(
                 new CheckoutRepository.CheckoutRequest(
-                        proStore.storeId, proMaster.userId, proMaster.role,
+                        localStore.storeId, localMaster.userId, localMaster.role,
                         Arrays.asList(
                                 new CartItem(item.product, dus, 1, 0L),
                                 new CartItem(item.product, botol, 2, 0L)),
                         PosConstants.PaymentMethod.TUNAI, 0L, 100_000L, null, null, null));
         assertEquals(74, db.productDao().getProductById(item.product.productId).stockQty);
 
-        db.syncQueueDao().deleteAll();
-        transactionRepo.voidTransaction(sale.transaction.trxId, proMaster.userId, proMaster.role, "Salah input qty");
+        transactionRepo.voidTransaction(sale.transaction.trxId, localMaster.userId, localMaster.role, "Salah input qty");
         assertEquals(100, db.productDao().getProductById(item.product.productId).stockQty);
-
-        // Pastikan hanya ada 1 payload sync "products" (nilai akhir 100, bukan 2 entri balapan 98 & 100!)
-        List<SyncQueueEntity> voidSync = db.syncQueueDao().getAllFifo();
-        int productSyncEntries = 0;
-        for (SyncQueueEntity q : voidSync) {
-            if ("products".equals(q.entityType)) {
-                productSyncEntries++;
-                assertTrue("Payload sync produk harus berisi stok akhir 100!", q.payloadJson.contains("\"stockQty\":100"));
-            }
-        }
-        assertEquals(1, productSyncEntries);
+        assertTrue(db.syncQueueDao().getAllFifo().isEmpty());
 
         // Uji proteksi overflow stok saat Void (stok sudah hampir Integer.MAX_VALUE)
         CheckoutRepository.CheckoutReceipt sale2 = checkoutRepo.processCheckout(
                 new CheckoutRepository.CheckoutRequest(
-                        proStore.storeId, proMaster.userId, proMaster.role,
+                        localStore.storeId, localMaster.userId, localMaster.role,
                         Collections.singletonList(new CartItem(item.product, botol, 5, 0L)),
                         PosConstants.PaymentMethod.TUNAI, 0L, 20_000L, null, null, null));
         db.productDao().updateStock(item.product.productId, Integer.MAX_VALUE - 2, PosConstants.SyncStatus.SYNCED, fakeTime.nowUtcIso8601());
         try {
-            transactionRepo.voidTransaction(sale2.transaction.trxId, proMaster.userId, proMaster.role, "Coba overflow stok");
+            transactionRepo.voidTransaction(sale2.transaction.trxId, localMaster.userId, localMaster.role, "Coba overflow stok");
             fail("Overflow stok saat Void wajib melempar PosValidationException!");
         } catch (PosValidationException expected) {
             assertTrue(expected.getMessage().contains("maksimum"));

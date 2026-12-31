@@ -72,6 +72,7 @@ public class PosAppViewModel extends AndroidViewModel {
     private final BarcodeDebouncer barcodeDebouncer = new BarcodeDebouncer();
     private final AtomicInteger dataVersionCounter = new AtomicInteger(0);
     private final AtomicBoolean checkoutInFlight = new AtomicBoolean(false);
+    private final AtomicBoolean splashCompleted = new AtomicBoolean(false);
 
     @Nullable private volatile String pendingExportJson;
     @Nullable private volatile String pendingMediaTarget;
@@ -110,6 +111,14 @@ public class PosAppViewModel extends AndroidViewModel {
         } catch (RejectedExecutionException ignored) {
             // ViewModel sudah cleared; abaikan tugas terlambat secara aman
         }
+    }
+
+    public boolean isSplashCompleted() {
+        return splashCompleted.get();
+    }
+
+    public void markSplashCompleted() {
+        splashCompleted.set(true);
     }
 
     public boolean tryBeginCheckout() {

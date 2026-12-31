@@ -28,11 +28,9 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
-import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.entity.StoreEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.repository.PosValidationException;
@@ -47,7 +45,7 @@ import java.io.InputStream;
 
 /**
  * Layar First-Time Setup Wizard 2 Langkah untuk mode 1 user:
- * Langkah 1: Identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari, paket.
+ * Langkah 1: Identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari.
  * Langkah 2: Pertanyaan pemulihan offline.
  */
 public class SetupFragment extends Fragment {
@@ -70,7 +68,6 @@ public class SetupFragment extends Fragment {
     private TextView tvBiometricHint;
     private TextInputEditText etRecoveryQuestion;
     private TextInputEditText etRecoveryAnswer;
-    private ChipGroup chipGroupPlan;
     private TextView tvSetupError;
     private MaterialButton btnPrev;
     private MaterialButton btnNext;
@@ -125,7 +122,6 @@ public class SetupFragment extends Fragment {
         tvBiometricHint = view.findViewById(R.id.tvSetupBiometricHint);
         etRecoveryQuestion = view.findViewById(R.id.etSetupRecoveryQuestion);
         etRecoveryAnswer = view.findViewById(R.id.etSetupRecoveryAnswer);
-        chipGroupPlan = view.findViewById(R.id.chipGroupPlan);
         tvSetupError = view.findViewById(R.id.tvSetupError);
         btnPrev = view.findViewById(R.id.btnSetupPrev);
         btnNext = view.findViewById(R.id.btnSetupNext);
@@ -141,7 +137,6 @@ public class SetupFragment extends Fragment {
         };
         etStoreName.addTextChangedListener(previewWatcher);
         etOwnerName.addTextChangedListener(previewWatcher);
-        chipGroupPlan.setOnCheckedStateChangeListener((g, ids) -> updateLivePreview());
         switchAppLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (!isChecked) {
                 switchBiometric.setChecked(false);
@@ -197,18 +192,16 @@ public class SetupFragment extends Fragment {
     private void updateLivePreview() {
         String store = readText(etStoreName);
         String owner = readText(etOwnerName);
-        boolean isPro = chipGroupPlan.getCheckedChipId() == R.id.chipPlanPro;
         boolean lockOn = switchAppLock.isChecked();
         boolean bioOn = lockOn && switchBiometric.isChecked();
 
         String storeDisplay = store.isEmpty() ? "Nama Toko Anda" : store;
         String ownerDisplay = owner.isEmpty() ? "Pemilik" : owner;
-        String planDisplay = isPro ? "Plan Pro" : "Plan Free";
         String lockDisplay = !lockOn ? "Tanpa kunci" : (bioOn ? "PIN + Sidik jari" : "Kunci PIN");
 
         tvPrevMono.setText(MainActivity.extractInitials(storeDisplay));
         tvPrevStore.setText(storeDisplay);
-        tvPrevMeta.setText(ownerDisplay + " · " + planDisplay + " · " + lockDisplay);
+        tvPrevMeta.setText(ownerDisplay + " · Offline · " + lockDisplay);
     }
 
     private void renderWizardStep() {
@@ -283,8 +276,6 @@ public class SetupFragment extends Fragment {
         boolean biometricEnabled = appLockEnabled
                 && switchBiometric.isChecked()
                 && biometricAvailability == BiometricAuthHelper.Availability.READY;
-        String plan = chipGroupPlan.getCheckedChipId() == R.id.chipPlanPro
-                ? PosConstants.PlanType.PRO : PosConstants.PlanType.FREE;
 
         showError(null);
         isBusy = true;
@@ -300,7 +291,6 @@ public class SetupFragment extends Fragment {
                         securityPin,
                         question,
                         answer,
-                        plan,
                         appLockEnabled,
                         biometricEnabled);
                 UserEntity owner = viewModel.getAuthRepo().getSingleOwnerAccount(store.storeId);

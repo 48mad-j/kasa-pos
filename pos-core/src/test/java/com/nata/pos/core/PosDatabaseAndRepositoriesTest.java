@@ -23,7 +23,6 @@ import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.local.model.ProductWithUnits;
@@ -557,7 +556,7 @@ public class PosDatabaseAndRepositoriesTest {
     }
 
     @Test
-    public void authAndBackupHardening_lockoutFreshDeviceRestoreLegacyV1AndProSyncQueue() {
+    public void authAndBackupHardening_lockoutFreshDeviceRestoreLegacyV1AndOfflineOnly() {
         // 1. Setup kedua kali pada DB yang sudah terisi wajib ditolak
         try {
             authRepo.completeFirstTimeSetup(
@@ -634,39 +633,58 @@ public class PosDatabaseAndRepositoriesTest {
         assertEquals("D1", db.storeDao().getById(store.storeId).deviceCode);
         assertEquals(1, db.productDao().searchProductsWithUnitsFts(store.storeId, "gula", 10).size());
 
-        // 6. Paket PRO mengisi sync_queue untuk inventory, checkout, kasbon, cicilan, dan void
+        // 6. Mode offline tunggal: setup PRO ditolak, backup lama berlabel PRO dinormalisasi ke FREE,
+        //    dan operasi inventory/checkout/kasbon/cicilan tidak menulis ke sync_queue
         backupService.resetLocalStore(master.userId, master.role, "1234");
-        StoreEntity proStore = authRepo.completeFirstTimeSetup(
-                "Toko Pro", "Bos Pro", "2468", "Kota?", "jogja",
-                PosConstants.PlanType.PRO, "Kasir Pro", "1357");
-        UserEntity proMaster = db.userDao().getActiveForStoreByRole(proStore.storeId, PosConstants.UserRole.MASTER).get(0);
-        ProductWithUnits proItem = inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
-                proStore.storeId, proMaster.userId, proMaster.role, null,
+        try {
+            authRepo.completeFirstTimeSetup(
+                    "Toko Ditolak", "Bos", "2468", "Kota?", "jogja",
+                    "PRO", null, null);
+            fail("Paket PRO yang sudah dihapus wajib ditolak saat setup.");
+        } catch (PosValidationException expected) {
+            assertTrue(expected.getMessage().contains("tidak valid"));
+        }
+
+        StoreEntity offlineStore = authRepo.completeFirstTimeSetup(
+                "Toko Offline", "Bos Offline", "2468", "Kota?", "jogja",
+                PosConstants.PlanType.FREE, "Kasir Offline", "1357");
+        UserEntity offlineMaster = db.userDao().getActiveForStoreByRole(offlineStore.storeId, PosConstants.UserRole.MASTER).get(0);
+        ProductWithUnits offlineItem = inventoryRepo.saveProduct(new InventoryRepository.SaveProductInput(
+                offlineStore.storeId, offlineMaster.userId, offlineMaster.role, null,
                 "Beras 5kg", null, "Sembako", "Karung",
                 55_000L, 65_000L, 20, 3, null, null));
-        CheckoutRepository.CheckoutReceipt proSale = checkoutRepo.processCheckout(
+        CheckoutRepository.CheckoutReceipt offlineSale = checkoutRepo.processCheckout(
                 new CheckoutRepository.CheckoutRequest(
-                        proStore.storeId, proMaster.userId, proMaster.role,
-                        Collections.singletonList(new CartItem(proItem.product, proItem.getBaseUnitEntry(), 1, 0L)),
+                        offlineStore.storeId, offlineMaster.userId, offlineMaster.role,
+                        Collections.singletonList(new CartItem(offlineItem.product, offlineItem.getBaseUnitEntry(), 1, 0L)),
                         PosConstants.PaymentMethod.KASBON, 0L, 0L, "Pak Ahmad", null, null));
         transactionRepo.recordKasbonPayment(
-                proStore.storeId, proSale.kasbon.kasbonId, 65_000L,
-                PosConstants.PaymentMethod.QRIS, proMaster.userId, "Lunas");
+                offlineStore.storeId, offlineSale.kasbon.kasbonId, 65_000L,
+                PosConstants.PaymentMethod.QRIS, offlineMaster.userId, "Lunas");
+        assertTrue(db.syncQueueDao().getAllFifo().isEmpty());
 
-        List<SyncQueueEntity> queue = db.syncQueueDao().getAllFifo();
-        Set<String> queuedTypes = new HashSet<>();
-        for (SyncQueueEntity q : queue) queuedTypes.add(q.entityType);
-        assertTrue(queuedTypes.contains("products"));
-        assertTrue(queuedTypes.contains("product_units"));
-        assertTrue(queuedTypes.contains("transactions"));
-        assertTrue(queuedTypes.contains("transaction_items"));
-        assertTrue(queuedTypes.contains("stock_price_logs"));
-        assertTrue(queuedTypes.contains("kasbon_records"));
-        assertTrue(queuedTypes.contains("kasbon_payments"));
+        // Backup lama yang pernah menyimpan planType "PRO" + sync_queue tetap dapat di-restore aman sebagai FREE
+        String legacyProJson = "{"
+                + "\"schema_version\": 3,"
+                + "\"tables\": {"
+                + "  \"stores\": [{\"storeId\": \"" + offlineStore.storeId
+                + "\", \"storeName\": \"Toko Migrasi\", \"planType\": \"PRO\", \"cloudAccountEmail\": \"lama@toko.id\"}],"
+                + "  \"users\": [{\"userId\": \"" + offlineMaster.userId + "\", \"storeId\": \"" + offlineStore.storeId
+                + "\", \"fullName\": \"Bos Migrasi\", \"role\": \"MASTER\", \"pinHash\": \"" + offlineMaster.pinHash
+                + "\", \"pinSalt\": \"" + offlineMaster.pinSalt + "\", \"isActive\": true}],"
+                + "  \"sync_queue\": [{\"queueId\": \"q-legacy-1\", \"entityType\": \"stores\", \"entityId\": \""
+                + offlineStore.storeId + "\", \"operation\": \"UPSERT\", \"payloadJson\": \"{}\"}]"
+                + "}}";
+        LocalBackupService.BackupRestoreResult normalizedPro =
+                backupService.restoreBackupJson(legacyProJson, offlineMaster.userId, offlineMaster.role, "2468");
+        assertEquals("Toko Migrasi", normalizedPro.store.storeName);
+        assertEquals(PosConstants.PlanType.FREE, normalizedPro.store.planType);
+        assertNull(normalizedPro.store.cloudAccountEmail);
+        assertTrue(db.syncQueueDao().getAllFifo().isEmpty());
     }
 
     @Test
-    public void authRepository_atomicCashierUpdateMasterPinChangeStoreSettingsAndProSync() {
+    public void authRepository_atomicCashierUpdateMasterPinChangeStoreSettingsAndOfflineOnly() {
         // 1. Atomisitas updateCashierAccount: PIN tidak valid (3 digit) TIDAK boleh mengubah nama/status di DB!
         try {
             authRepo.updateCashierAccount(
@@ -716,47 +734,39 @@ public class PosDatabaseAndRepositoriesTest {
         assertFalse(authRepo.verifyPinLogin(master.userId, "1234").success);
         assertTrue(authRepo.verifyPinLogin(refreshedMaster.userId, "8888").success);
 
-        // 5. Plan PRO: updateStoreProfile, updateReceiptTemplate, updateStoreMediaPath, updateCashierAccount,
-        //    dan changeMasterPin seluruhnya mengisi sync_queue untuk "stores" dan "users"!
+        // 5. Mode lokal offline: updateStoreProfile, updateReceiptTemplate, updateStoreMediaPath,
+        //    updateCashierAccount, dan changeMasterPin tersimpan lokal tanpa mengisi sync_queue
         backupService.resetLocalStore(master.userId, master.role, "8888");
-        StoreEntity proStore = authRepo.completeFirstTimeSetup(
-                "Toko Sync Pro", "Owner Pro", "2468", "Kota?", "bandung",
-                PosConstants.PlanType.PRO, "Kasir Pro", "1357");
-        UserEntity proMaster = db.userDao().getActiveForStoreByRole(proStore.storeId, PosConstants.UserRole.MASTER).get(0);
-        UserEntity proKasir = db.userDao().getActiveForStoreByRole(proStore.storeId, PosConstants.UserRole.KASIR).get(0);
+        StoreEntity localStore = authRepo.completeFirstTimeSetup(
+                "Toko Lokal", "Owner Lokal", "2468", "Kota?", "bandung",
+                PosConstants.PlanType.FREE, "Kasir Lokal", "1357");
+        UserEntity localMaster = db.userDao().getActiveForStoreByRole(localStore.storeId, PosConstants.UserRole.MASTER).get(0);
+        UserEntity localKasir = db.userDao().getActiveForStoreByRole(localStore.storeId, PosConstants.UserRole.KASIR).get(0);
 
         StoreEntity s1 = authRepo.updateStoreProfile(
-                proMaster.userId, proMaster.role, proStore.storeId,
-                "Toko Sync Pro v2", "Jl. Asia Afrika", "08111", 8, "d2");
-        assertEquals("Toko Sync Pro v2", s1.storeName);
+                localMaster.userId, localMaster.role, localStore.storeId,
+                "Toko Lokal v2", "Jl. Asia Afrika", "08111", 8, "d2");
+        assertEquals("Toko Lokal v2", s1.storeName);
         assertEquals("D2", s1.deviceCode);
 
         StoreEntity s2 = authRepo.updateReceiptTemplate(
-                proMaster.userId, proMaster.role, proStore.storeId,
+                localMaster.userId, localMaster.role, localStore.storeId,
                 PosConstants.PAPER_SIZE_80MM, "HEADER BARU", "FOOTER BARU", true);
         assertEquals(PosConstants.PAPER_SIZE_80MM, s2.paperSize);
         assertEquals("true", db.localSettingDao().getValue(PosConstants.LocalSettingKeys.RECEIPT_SHOW_LOGO));
 
         StoreEntity s3 = authRepo.updateStoreMediaPath(
-                proMaster.userId, proMaster.role, proStore.storeId,
+                localMaster.userId, localMaster.role, localStore.storeId,
                 "/data/local/logo.png", "/data/local/qris.png");
         assertEquals("/data/local/logo.png", s3.logoPath);
         assertEquals("/data/local/qris.png", s3.qrisImagePath);
 
         authRepo.updateCashierAccount(
-                proMaster.userId, proMaster.role, proStore.storeId,
-                proKasir.userId, "Kasir Pro 2", true, "9753");
-        authRepo.changeMasterPin(proMaster.userId, "2468", "8642");
+                localMaster.userId, localMaster.role, localStore.storeId,
+                localKasir.userId, "Kasir Lokal 2", true, "9753");
+        authRepo.changeMasterPin(localMaster.userId, "2468", "8642");
 
-        List<SyncQueueEntity> queue = db.syncQueueDao().getAllFifo();
-        int storeSyncCount = 0;
-        int userSyncCount = 0;
-        for (SyncQueueEntity q : queue) {
-            if ("stores".equals(q.entityType)) storeSyncCount++;
-            if ("users".equals(q.entityType)) userSyncCount++;
-        }
-        assertEquals(3, storeSyncCount); // profile + receipt template + media
-        assertEquals(2, userSyncCount);  // updateCashierAccount + changeMasterPin
+        assertTrue(db.syncQueueDao().getAllFifo().isEmpty());
     }
 
     @Test
@@ -769,9 +779,9 @@ public class PosDatabaseAndRepositoriesTest {
                 "4321",
                 "Nama hewan peliharaan?",
                 "Kiko",
-                PosConstants.PlanType.FREE,
                 true,
                 true);
+        assertEquals(PosConstants.PlanType.FREE, singleStore.planType);
 
         List<UserEntity> users = db.userDao().getAllForStore(singleStore.storeId);
         assertEquals(1, users.size());

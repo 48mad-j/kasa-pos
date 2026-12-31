@@ -35,9 +35,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Layanan Ekspor, Validasi, Restore, dan Reset Database Lokal JSON (khusus Role Master).
@@ -159,26 +157,6 @@ public class LocalBackupService {
             List<KasbonPaymentEntity> kasbonPayments = db.kasbonDao().getAllPaymentsForStore(storeId);
             List<StockPriceLogEntity> stockPriceLogs = db.stockLogDao().getAllForStore(storeId);
 
-            // Saring sync_queue hanya untuk entitas milik toko ini
-            Set<String> storeEntityIds = new HashSet<>();
-            storeEntityIds.add(storeId);
-            for (UserEntity u : users) storeEntityIds.add(u.userId);
-            storeEntityIds.addAll(productIds);
-            for (ProductUnitEntity u : productUnits) storeEntityIds.add(u.unitId);
-            storeEntityIds.addAll(trxIds);
-            for (TransactionItemEntity item : transactionItems) storeEntityIds.add(item.itemId);
-            for (KasbonRecordEntity k : kasbonRecords) storeEntityIds.add(k.kasbonId);
-            for (KasbonPaymentEntity p : kasbonPayments) storeEntityIds.add(p.paymentId);
-            for (StockPriceLogEntity l : stockPriceLogs) storeEntityIds.add(l.logId);
-
-            List<SyncQueueEntity> allQueue = db.syncQueueDao().getAllFifo();
-            List<SyncQueueEntity> syncQueue = new ArrayList<>();
-            for (SyncQueueEntity q : allQueue) {
-                if (storeEntityIds.contains(q.entityId)) {
-                    syncQueue.add(q);
-                }
-            }
-
             JsonObject tables = new JsonObject();
             tables.add("stores", gson.toJsonTree(stores));
             tables.add("users", gson.toJsonTree(users));
@@ -189,7 +167,7 @@ public class LocalBackupService {
             tables.add("kasbon_records", gson.toJsonTree(kasbonRecords));
             tables.add("kasbon_payments", gson.toJsonTree(kasbonPayments));
             tables.add("stock_price_logs", gson.toJsonTree(stockPriceLogs));
-            tables.add("sync_queue", gson.toJsonTree(syncQueue));
+            tables.add("sync_queue", gson.toJsonTree(Collections.emptyList()));
 
             JsonObject root = new JsonObject();
             root.addProperty("app", PosConstants.APP_NAME);
@@ -388,7 +366,6 @@ public class LocalBackupService {
                 if (!kasbonRows.isEmpty()) db.kasbonDao().insertRecords(kasbonRows);
                 if (!paymentRows.isEmpty()) db.kasbonDao().insertPayments(paymentRows);
                 if (!logRows.isEmpty()) db.stockLogDao().insertAll(logRows);
-                if (!queueRows.isEmpty()) db.syncQueueDao().insertAll(queueRows);
             });
         } catch (BackupException e) {
             throw e;
@@ -471,11 +448,13 @@ public class LocalBackupService {
             requireNonBlank(s.storeName, "stores.storeName");
             if (s.address == null) s.address = "";
             if (s.phone == null) s.phone = "";
-            if (s.planType == null || s.planType.isEmpty()) {
+            // Normalisasi seluruh backup (termasuk backup lama yang pernah menyimpan "PRO") ke mode lokal offline tunggal.
+            if (s.planType == null || s.planType.isEmpty() || "PRO".equals(s.planType)) {
                 s.planType = PosConstants.PlanType.FREE;
-            } else if (!PosConstants.PlanType.FREE.equals(s.planType) && !PosConstants.PlanType.PRO.equals(s.planType)) {
+            } else if (!PosConstants.PlanType.FREE.equals(s.planType)) {
                 throw new BackupException("File backup tidak valid: stores.planType tidak dikenali (" + s.planType + ").");
             }
+            s.cloudAccountEmail = null;
             if (s.receiptHeader == null) s.receiptHeader = "";
             if (s.receiptFooter == null) s.receiptFooter = "Terima kasih telah berbelanja!";
             if (s.paperSize != PosConstants.PAPER_SIZE_58MM && s.paperSize != PosConstants.PAPER_SIZE_80MM) {

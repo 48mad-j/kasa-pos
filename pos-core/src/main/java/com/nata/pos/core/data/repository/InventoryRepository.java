@@ -3,14 +3,12 @@ package com.nata.pos.core.data.repository;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.Gson;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.PosDatabase;
 import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.local.model.ProductWithUnits;
 import com.nata.pos.core.domain.UnauthorizedRoleException;
@@ -38,7 +36,6 @@ import java.util.Set;
 public class InventoryRepository {
     private final PosDatabase db;
     private final TimeProvider timeProvider;
-    private final Gson gson = new Gson();
 
     public InventoryRepository(@NonNull PosDatabase db) {
         this(db, TimeProvider.system());
@@ -281,8 +278,7 @@ public class InventoryRepository {
                 throw new PosValidationException("Data toko tidak ditemukan.");
             }
             UserEntity actor = requireActiveActor(input.storeId, input.actorUserId, input.actorRole);
-            boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
 
             if (cleanBarcode != null) {
@@ -308,17 +304,13 @@ public class InventoryRepository {
                 entity.updatedAt = nowIso;
                 db.productDao().insertProduct(entity);
 
-                if (isPro) {
-                    enqueueSync("products", productId, PosConstants.SyncOperation.UPSERT, entity, nowIso);
-                }
-
-                replaceUnits(productId, cleanBaseUnit, input.sellPrice, input.extraUnits, Collections.emptyList(), nowIso, isPro);
+                replaceUnits(productId, cleanBaseUnit, input.sellPrice, input.extraUnits, Collections.emptyList(), nowIso);
 
                 if (input.stockQty > 0) {
                     insertAuditLog(
                             input.storeId, productId, actor.userId, actor.role,
                             PosConstants.StockActionType.RESTOCK, input.stockQty, 0L, input.stockQty,
-                            "Stok awal tambah barang \"" + cleanName + "\"", nowIso, syncStatus, isPro);
+                            "Stok awal tambah barang \"" + cleanName + "\"", nowIso, syncStatus);
                 }
                 return requireProductWithUnits(productId);
             }
@@ -351,13 +343,9 @@ public class InventoryRepository {
             existing.updatedAt = nowIso;
             db.productDao().updateProduct(existing);
 
-            if (isPro) {
-                enqueueSync("products", existing.productId, PosConstants.SyncOperation.UPSERT, existing, nowIso);
-            }
+            replaceUnits(existing.productId, cleanBaseUnit, input.sellPrice, input.extraUnits, previousUnits, nowIso);
 
-            replaceUnits(existing.productId, cleanBaseUnit, input.sellPrice, input.extraUnits, previousUnits, nowIso, isPro);
-
-            // WAJIB BR-02: Catat seluruh perubahan harga (eceran, grosir/multi-satuan, HPP) & stok oleh Master maupun Kasir
+            // WAJIB BR-02: Catat seluruh perubahan harga (eceran, grosir/multi-satuan, HPP) & stok
             if (oldSell != input.sellPrice) {
                 String sellNote = "Ubah harga jual: " + CurrencyFormatter.formatRupiah(oldSell)
                         + " -> " + CurrencyFormatter.formatRupiah(input.sellPrice);
@@ -368,13 +356,13 @@ public class InventoryRepository {
                         input.storeId, existing.productId, actor.userId, actor.role,
                         PosConstants.StockActionType.PRICE_UPDATE, 0, oldSell, input.sellPrice,
                         sellNote,
-                        nowIso, syncStatus, isPro);
+                        nowIso, syncStatus);
             } else if (!extraUnitPriceDiff.isEmpty()) {
                 insertAuditLog(
                         input.storeId, existing.productId, actor.userId, actor.role,
                         PosConstants.StockActionType.PRICE_UPDATE, 0, oldSell, input.sellPrice,
                         "Ubah satuan grosir: " + extraUnitPriceDiff,
-                        nowIso, syncStatus, isPro);
+                        nowIso, syncStatus);
             }
             if (oldCost != input.costPrice) {
                 insertAuditLog(
@@ -382,7 +370,7 @@ public class InventoryRepository {
                         PosConstants.StockActionType.PRICE_UPDATE, 0, oldCost, input.costPrice,
                         "Ubah harga modal/HPP: " + CurrencyFormatter.formatRupiah(oldCost)
                                 + " -> " + CurrencyFormatter.formatRupiah(input.costPrice),
-                        nowIso, syncStatus, isPro);
+                        nowIso, syncStatus);
             }
             if (oldStock != input.stockQty) {
                 int delta = input.stockQty - oldStock;
@@ -391,7 +379,7 @@ public class InventoryRepository {
                         delta >= 0 ? PosConstants.StockActionType.RESTOCK : PosConstants.StockActionType.RETUR,
                         delta, oldStock, input.stockQty,
                         "Penyesuaian stok manual (" + delta + " " + cleanBaseUnit + ")",
-                        nowIso, syncStatus, isPro);
+                        nowIso, syncStatus);
             }
             return requireProductWithUnits(existing.productId);
         });
@@ -427,8 +415,7 @@ public class InventoryRepository {
             } catch (ArithmeticException e) {
                 throw new PosValidationException("Jumlah stok masuk melebihi batas maksimum stok.");
             }
-            boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
             String labelUnit = (unitName == null || unitName.trim().isEmpty()) ? product.baseUnit : unitName;
             String cleanNote = (note == null || note.trim().isEmpty())
@@ -439,13 +426,10 @@ public class InventoryRepository {
             insertAuditLog(
                     storeId, product.productId, actor.userId, actor.role,
                     PosConstants.StockActionType.RESTOCK, addedBase, oldStock, newStock,
-                    cleanNote, nowIso, syncStatus, isPro);
+                    cleanNote, nowIso, syncStatus);
 
             ProductEntity refreshed = db.productDao().getProductById(product.productId);
             if (refreshed == null) throw new IllegalStateException("Produk hilang pasca update");
-            if (isPro) {
-                enqueueSync("products", refreshed.productId, PosConstants.SyncOperation.UPSERT, refreshed, nowIso);
-            }
             return refreshed;
         });
     }
@@ -485,8 +469,7 @@ public class InventoryRepository {
             }
             int oldStock = product.stockQty;
             int newStock = oldStock - deductedBase;
-            boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
             String labelUnit = (unitName == null || unitName.trim().isEmpty()) ? product.baseUnit : unitName;
             String detail = note == null ? "" : note.trim();
@@ -498,13 +481,10 @@ public class InventoryRepository {
             insertAuditLog(
                     storeId, product.productId, actor.userId, actor.role,
                     PosConstants.StockActionType.RETUR, -deductedBase, oldStock, newStock,
-                    fullNote, nowIso, syncStatus, isPro);
+                    fullNote, nowIso, syncStatus);
 
             ProductEntity refreshed = db.productDao().getProductById(product.productId);
             if (refreshed == null) throw new IllegalStateException("Produk hilang pasca update");
-            if (isPro) {
-                enqueueSync("products", refreshed.productId, PosConstants.SyncOperation.UPSERT, refreshed, nowIso);
-            }
             return refreshed;
         });
     }
@@ -537,8 +517,7 @@ public class InventoryRepository {
             StoreEntity store = db.storeDao().getById(storeId);
             if (store == null) throw new PosValidationException("Data toko tidak ditemukan.");
             UserEntity actor = requireActiveActor(storeId, actorUserId, actorRole);
-            boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
 
             List<ProductEntity> fetched = ChunkedQuery.fetchInChunks(
@@ -568,14 +547,11 @@ public class InventoryRepository {
                 product.stockQty = newStock;
                 product.syncStatus = syncStatus;
                 product.updatedAt = nowIso;
-                if (isPro) {
-                    enqueueSync("products", product.productId, PosConstants.SyncOperation.UPSERT, product, nowIso);
-                }
                 insertAuditLog(
                         storeId, product.productId, actor.userId, actor.role,
                         PosConstants.StockActionType.RESTOCK, qtyToAdd, oldStock, newStock,
                         "Stok masuk massal dari Daftar Kulakan (+" + qtyToAdd + " " + product.baseUnit + ")",
-                        nowIso, syncStatus, isPro);
+                        nowIso, syncStatus);
                 updatedCount++;
             }
             if (updatedCount == 0) {
@@ -592,17 +568,8 @@ public class InventoryRepository {
             if (existing == null || existing.isArchived) {
                 return;
             }
-            StoreEntity store = db.storeDao().getById(storeId);
-            boolean isPro = store != null && PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
-            db.productDao().archiveProduct(storeId, productId, syncStatus, nowIso);
-            if (isPro) {
-                ProductEntity archived = db.productDao().getProductByIdAndStore(productId, storeId);
-                if (archived != null) {
-                    enqueueSync("products", archived.productId, PosConstants.SyncOperation.UPSERT, archived, nowIso);
-                }
-            }
+            db.productDao().archiveProduct(storeId, productId, PosConstants.SyncStatus.SYNCED, nowIso);
         });
     }
 
@@ -624,17 +591,8 @@ public class InventoryRepository {
                                     + product.barcode + "\" sedang dipakai oleh produk aktif \"" + conflict.name + "\".");
                 }
             }
-            StoreEntity store = db.storeDao().getById(storeId);
-            boolean isPro = store != null && PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
-            db.productDao().restoreProduct(storeId, productId, syncStatus, nowIso);
-            if (isPro) {
-                ProductEntity restored = db.productDao().getProductByIdAndStore(productId, storeId);
-                if (restored != null) {
-                    enqueueSync("products", restored.productId, PosConstants.SyncOperation.UPSERT, restored, nowIso);
-                }
-            }
+            db.productDao().restoreProduct(storeId, productId, PosConstants.SyncStatus.SYNCED, nowIso);
         });
     }
 
@@ -644,8 +602,7 @@ public class InventoryRepository {
             long baseSellPrice,
             @NonNull List<ProductUnitDraft> extraUnits,
             @NonNull List<ProductUnitEntity> previousUnits,
-            @NonNull String nowIso,
-            boolean isPro) {
+            @NonNull String nowIso) {
         String preservedBaseId = null;
         Set<String> existingProductUnitIds = new HashSet<>();
         for (ProductUnitEntity prev : previousUnits) {
@@ -664,9 +621,6 @@ public class InventoryRepository {
                 baseId, productId, baseUnitName, 1, baseSellPrice, true);
         base.updatedAt = nowIso;
         db.productDao().insertUnit(base);
-        if (isPro) {
-            enqueueSync("product_units", base.unitId, PosConstants.SyncOperation.UPSERT, base, nowIso);
-        }
 
         for (ProductUnitDraft extra : extraUnits) {
             String candidateId = extra.unitId == null ? "" : extra.unitId.trim();
@@ -682,9 +636,6 @@ public class InventoryRepository {
                     unitId, productId, extra.unitName.trim(), extra.conversionQty, extra.unitPrice, false);
             u.updatedAt = nowIso;
             db.productDao().insertUnit(u);
-            if (isPro) {
-                enqueueSync("product_units", u.unitId, PosConstants.SyncOperation.UPSERT, u, nowIso);
-            }
         }
     }
 
@@ -737,8 +688,7 @@ public class InventoryRepository {
             long newValue,
             @NonNull String note,
             @NonNull String nowIso,
-            @NonNull String syncStatus,
-            boolean isPro) {
+            @NonNull String syncStatus) {
         String logId = UuidGenerator.nextUuidV4();
         StockPriceLogEntity log = new StockPriceLogEntity(
                 logId, storeId, productId, actorUserId, actorRole, actionType);
@@ -749,9 +699,6 @@ public class InventoryRepository {
         log.createdAt = nowIso;
         log.syncStatus = syncStatus;
         db.stockLogDao().insert(log);
-        if (isPro) {
-            enqueueSync("stock_price_logs", logId, PosConstants.SyncOperation.DELTA, log, nowIso);
-        }
     }
 
     @NonNull
@@ -767,18 +714,6 @@ public class InventoryRepository {
             throw new UnauthorizedRoleException("Role pengguna tidak sesuai dengan data akun di database.");
         }
         return actor;
-    }
-
-    private void enqueueSync(
-            @NonNull String entityType,
-            @NonNull String entityId,
-            @NonNull String operation,
-            @NonNull Object payload,
-            @NonNull String nowIso) {
-        SyncQueueEntity q = new SyncQueueEntity(
-                UuidGenerator.nextUuidV4(), entityType, entityId, operation, gson.toJson(payload));
-        q.createdAt = nowIso;
-        db.syncQueueDao().insert(q);
     }
 
     @NonNull

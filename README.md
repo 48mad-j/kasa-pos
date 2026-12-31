@@ -7,7 +7,7 @@ Aplikasi kasir (Point of Sale) offline-first untuk warung dan toko ritel berbasi
 ## 1. Fitur Utama
 
 ### Keamanan Mode 1 Pemilik (PIN 4 Digit & Sidik Jari)
-- **Setup Awal 2 Langkah:** Atur identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari, paket operasional, serta pertanyaan pemulihan offline.
+- **Setup Awal 2 Langkah:** Atur identitas toko, PIN keamanan 4 digit, opsi kunci layar & sidik jari, serta pertanyaan pemulihan offline.
 - **Kunci Layar Opsional:** Aktif secara default saat aplikasi dibuka, dan dapat dimatikan atau dinyalakan kapan saja di menu **Profil > Keamanan**. Jika dimatikan, aplikasi langsung masuk ke Meja Kasir tanpa layar kunci.
 - **PIN 4 Digit + Sidik Jari:** PIN di-hash lokal menggunakan Salted SHA-256 (`PinHasher`) dengan proteksi lockout 30 detik setelah 5 kali percobaan salah. Buka kunci menggunakan sidik jari memakai `androidx.biometric:biometric:1.1.0` (`BiometricPrompt`) dengan tombol fallback **Gunakan PIN**, ditambah pemulihan PIN offline menggunakan pertanyaan keamanan.
 

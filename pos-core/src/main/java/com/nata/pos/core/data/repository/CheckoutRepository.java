@@ -3,7 +3,6 @@ package com.nata.pos.core.data.repository;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.Gson;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.PosDatabase;
 import com.nata.pos.core.data.local.entity.KasbonRecordEntity;
@@ -11,7 +10,6 @@ import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.core.data.local.entity.TransactionItemEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
@@ -44,14 +42,12 @@ import java.util.Set;
  *   <li>Potong {@code products.stock_qty} ({@code qty * conversion_qty}).</li>
  *   <li>Catat {@code stock_price_logs} ({@code SALE}, {@code stock_delta}).</li>
  *   <li>Buat {@code kasbon_records} jika metode {@code KASBON}.</li>
- *   <li>Antrekan {@code sync_queue} jika {@code stores.plan_type == 'PRO'}.</li>
  * </ol>
  */
 public class CheckoutRepository {
     private final PosDatabase db;
     private final TimeProvider timeProvider;
     private final ZoneId zoneId;
-    private final Gson gson = new Gson();
 
     public CheckoutRepository(@NonNull PosDatabase db) {
         this(db, TimeProvider.system(), ZoneId.systemDefault());
@@ -319,8 +315,7 @@ public class CheckoutRepository {
             String nowIso = TimeProvider.formatUtcIso8601(nowUtc);
             String invoiceNo = generateNextInvoiceNo(store.storeId, store.deviceCode, nowUtc);
 
-            boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String trxId = UuidGenerator.nextUuidV4();
 
             // 4. Insert header transactions (COMPLETED)
@@ -333,10 +328,6 @@ public class CheckoutRepository {
             trx.syncStatus = syncStatus;
             trx.updatedAt = nowIso;
             db.transactionDao().insertTransaction(trx);
-
-            if (isPro) {
-                enqueueSync("transactions", trxId, PosConstants.SyncOperation.UPSERT, trx, nowIso);
-            }
 
             // 5. Insert transaction_items (HPP Snapshot), potong stok, & catat audit log SALE
             List<TransactionItemEntity> savedItems = new ArrayList<>(request.items.size());
@@ -402,18 +393,6 @@ public class CheckoutRepository {
             }
             db.transactionDao().insertItems(savedItems);
 
-            if (isPro) {
-                for (ProductEntity updatedProd : dbProductsById.values()) {
-                    enqueueSync("products", updatedProd.productId, PosConstants.SyncOperation.UPSERT, updatedProd, nowIso);
-                }
-                for (TransactionItemEntity savedItem : savedItems) {
-                    enqueueSync("transaction_items", savedItem.itemId, PosConstants.SyncOperation.UPSERT, savedItem, nowIso);
-                }
-                for (StockPriceLogEntity log : savedLogs) {
-                    enqueueSync("stock_price_logs", log.logId, PosConstants.SyncOperation.DELTA, log, nowIso);
-                }
-            }
-
             // 6. Buat catatan kasbon bila metode KASBON
             KasbonRecordEntity savedKasbon = null;
             if (PosConstants.PaymentMethod.KASBON.equals(request.paymentMethod)) {
@@ -427,10 +406,6 @@ public class CheckoutRepository {
                 savedKasbon.syncStatus = syncStatus;
                 savedKasbon.updatedAt = nowIso;
                 db.kasbonDao().insertRecord(savedKasbon);
-
-                if (isPro) {
-                    enqueueSync("kasbon_records", kasbonId, PosConstants.SyncOperation.UPSERT, savedKasbon, nowIso);
-                }
             }
 
             return new CheckoutReceipt(trx, savedItems, store, cashier.fullName, savedKasbon);
@@ -497,18 +472,6 @@ public class CheckoutRepository {
             }
         }
         return CurrencyFormatter.generateInvoiceNo(cleanCode, dateUtc, zoneId, nextSeq);
-    }
-
-    private void enqueueSync(
-            @NonNull String entityType,
-            @NonNull String entityId,
-            @NonNull String operation,
-            @NonNull Object payload,
-            @NonNull String nowIso) {
-        SyncQueueEntity q = new SyncQueueEntity(
-                UuidGenerator.nextUuidV4(), entityType, entityId, operation, gson.toJson(payload));
-        q.createdAt = nowIso;
-        db.syncQueueDao().insert(q);
     }
 
     @Nullable

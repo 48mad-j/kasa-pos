@@ -22,14 +22,23 @@
             android:paddingTop="28dp"
             android:paddingBottom="24dp">
 
+            <ImageView
+                android:id="@+id/ivLoginBrandLogo"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_kasa_logo_mark" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:fontFamily="@font/open_sans_bold"
                 android:letterSpacing="-0.03"
                 android:text="@string/brand_wordmark"
                 android:textColor="@color/kasa_accent"
-                android:textSize="30sp"
+                android:textSize="28sp"
                 android:textStyle="bold|italic" />
 
             <TextView
@@ -318,7 +327,7 @@
                     android:fontFamily="@font/open_sans_medium"
                     android:paddingHorizontal="14dp"
                     android:paddingVertical="6dp"
-                    android:text="Offline (Plan Free) · 1 Perangkat"
+                    android:text="100% Offline · 1 Perangkat"
                     android:textColor="@color/dokan_muted_on_soft"
                     android:textSize="12sp" />
             </LinearLayout>

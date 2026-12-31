@@ -581,7 +581,7 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Baris 3 Grid Launcher 3 Kolom: Backup & Plan (Lavender), Log Error (Slate), Panduan (Amber) -->
+            <!-- Baris 3 Grid Launcher 3 Kolom: Backup (Lavender), Log Error (Slate), Panduan (Amber) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -590,7 +590,7 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/menuBackupPlan"
+                    android:id="@+id/menuBackup"
                     style="@style/Widget.Dokan.Card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -630,7 +630,7 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Backup &amp; Plan"
+                            android:text="Backup"
                             android:textColor="@color/dokan_text"
                             android:textSize="12sp" />
                     </LinearLayout>

@@ -33,9 +33,8 @@ public final class PosConstants {
     public static final class PlanType {
         private PlanType() {}
         public static final String FREE = "FREE";
-        public static final String PRO = "PRO";
         public static final List<String> VALUES =
-                Collections.unmodifiableList(Arrays.asList(FREE, PRO));
+                Collections.unmodifiableList(Collections.singletonList(FREE));
     }
 
     public static final class UserRole {

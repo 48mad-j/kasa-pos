@@ -265,4 +265,22 @@ public class AppSafetyRegressionTest {
             dir.delete();
         }
     }
+
+    @Test
+    public void splashGifView_computeFitDimensions_preserves16x9RatioAcrossScreenBounds() {
+        // Portrait phone width 360px, tall height
+        int[] phone = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(640, 360, 360, 800);
+        assertEquals(360, phone[0]);
+        assertEquals(203, phone[1]);
+
+        // Landscape short height cap 180px -> width scales down to maintain 16:9
+        int[] landscape = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(640, 360, 460, 180);
+        assertEquals(320, landscape[0]);
+        assertEquals(180, landscape[1]);
+
+        // Degenerate zero bounds clamp safely to >= 1
+        int[] zero = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(0, 0, 0, 0);
+        assertEquals(1, zero[0]);
+        assertEquals(1, zero[1]);
+    }
 }
