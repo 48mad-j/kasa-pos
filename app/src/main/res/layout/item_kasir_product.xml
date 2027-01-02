@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Baris Katalog Daftar KASA (Acuan 01, 05, 07): datar, bersih, pemisah 1dp, multi-satuan inline -->
+<!-- Baris Katalog Daftar Seragam KASA: 1 baris rapi, multi-satuan/curah buka floating menu -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -57,20 +57,35 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Harga & Aksi Kanan (khusus produk 1 satuan / habis) -->
-        <TextView
-            android:id="@+id/tvProdPrice"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:fontFamily="@font/open_sans_bold"
-            android:fontFeatureSettings="tnum"
-            android:maxLines="1"
-            android:textColor="@color/dokan_text"
-            android:textSize="15sp" />
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvProdPrice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/dokan_text"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tvProdUnitHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_semibold"
+                android:maxLines="1"
+                android:textColor="@color/dokan_primary"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <FrameLayout
-            android:id="@+id/panelSingleAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
@@ -86,8 +101,25 @@
                 android:fontFamily="@font/open_sans_bold"
                 android:gravity="center"
                 android:text="+"
-                android:textColor="@color/kasa_accent"
+                android:textColor="@color/dokan_primary_on_soft"
                 android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/tvListMultiBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_kasa_stepper_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:fontFamily="@font/open_sans_bold"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:minWidth="52dp"
+                android:paddingHorizontal="12dp"
+                android:textColor="@color/dokan_primary_on_soft"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/panelInlineStepper"
@@ -109,7 +141,7 @@
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"
                     android:text="−"
-                    android:textColor="@color/kasa_accent"
+                    android:textColor="@color/dokan_primary_on_soft"
                     android:textSize="20sp" />
 
                 <TextView
@@ -134,42 +166,10 @@
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"
                     android:text="+"
-                    android:textColor="@color/kasa_accent"
+                    android:textColor="@color/dokan_primary_on_soft"
                     android:textSize="20sp" />
             </LinearLayout>
         </FrameLayout>
-    </LinearLayout>
-
-    <!-- Blok Multi-Satuan Inline (muncul saat produk punya >= 2 satuan, acuan 05 & 07) -->
-    <LinearLayout
-        android:id="@+id/panelMultiUnits"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingBottom="12dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/containerInlineUnits"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-
-        <TextView
-            android:id="@+id/btnMoreUnits"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginTop="4dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:fontFamily="@font/open_sans_semibold"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="4dp"
-            android:text="Satuan lain"
-            android:textColor="@color/dokan_primary"
-            android:textSize="12sp"
-            android:visibility="gone" />
     </LinearLayout>
 
     <View

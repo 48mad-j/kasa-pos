@@ -1,6 +1,7 @@
 package com.nata.pos.demo;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -9,7 +10,9 @@ import static org.junit.Assert.fail;
 
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
+import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
 import com.nata.pos.demo.ui.common.ProductFormDialogHelper;
+import com.nata.pos.demo.ui.common.SpotlightTourOverlayView;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
 
 import org.junit.Test;
@@ -191,5 +194,115 @@ public class AppSafetyRegressionTest {
         assertEquals(0L, zero.sellPerQuarter);
         assertEquals(0L, zero.sellPerHalf);
         assertEquals(0, zero.stockQuarters);
+    }
+
+    @Test
+    public void productFormDialogHelper_parseAndFormatKgQuarterUnits_supportsFractionalKgSafely() {
+        assertEquals(0, ProductFormDialogHelper.parseKgToQuarterUnits(""));
+        assertEquals(0, ProductFormDialogHelper.parseKgToQuarterUnits("0"));
+        assertEquals(1, ProductFormDialogHelper.parseKgToQuarterUnits("0.25"));
+        assertEquals(1, ProductFormDialogHelper.parseKgToQuarterUnits("0,25"));
+        assertEquals(2, ProductFormDialogHelper.parseKgToQuarterUnits("0.5"));
+        assertEquals(3, ProductFormDialogHelper.parseKgToQuarterUnits("0,75"));
+        assertEquals(40, ProductFormDialogHelper.parseKgToQuarterUnits("10"));
+        assertEquals(42, ProductFormDialogHelper.parseKgToQuarterUnits("10.5"));
+        assertEquals(43, ProductFormDialogHelper.parseKgToQuarterUnits("10,75"));
+
+        assertEquals("0", ProductFormDialogHelper.formatQuarterUnitsForInput(0));
+        assertEquals("0.25", ProductFormDialogHelper.formatQuarterUnitsForInput(1));
+        assertEquals("0.5", ProductFormDialogHelper.formatQuarterUnitsForInput(2));
+        assertEquals("0.75", ProductFormDialogHelper.formatQuarterUnitsForInput(3));
+        assertEquals("10", ProductFormDialogHelper.formatQuarterUnitsForInput(40));
+        assertEquals("10.25", ProductFormDialogHelper.formatQuarterUnitsForInput(41));
+        assertEquals("10.5", ProductFormDialogHelper.formatQuarterUnitsForInput(42));
+        assertEquals("10.75", ProductFormDialogHelper.formatQuarterUnitsForInput(43));
+
+        // Kelipatan bukan 0,25 kg dan angka negatif wajib ditolak dengan pesan jelas
+        try {
+            ProductFormDialogHelper.parseKgToQuarterUnits("1.3");
+            fail("Bukan kelipatan 0,25 kg harus ditolak");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("0,25 kg"));
+        }
+        try {
+            ProductFormDialogHelper.parseKgToQuarterUnits("-2");
+            fail("Berat negatif harus ditolak");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("negatif"));
+        }
+    }
+
+    @Test
+    public void onboardingTourPrefs_triggersOnlyOnceForTrulyNewStore() {
+        // Akun toko baru pertama kali dibuat -> wajib otomatis mulai
+        assertTrue(OnboardingTourPrefs.shouldAutoStart("store-1", null, "store-1"));
+        assertTrue(OnboardingTourPrefs.shouldAutoStart("store-2", "store-1", "store-2"));
+
+        // Sudah selesai / sudah dikonsumsi untuk toko yang sama -> tidak auto-start lagi
+        assertFalse(OnboardingTourPrefs.shouldAutoStart("store-1", "store-1", "store-1"));
+        assertFalse(OnboardingTourPrefs.shouldAutoStart(null, "store-1", "store-1"));
+
+        // Restore backup atau akun lama tanpa pending -> tidak auto-start
+        assertFalse(OnboardingTourPrefs.shouldAutoStart(null, null, "store-old"));
+        assertFalse(OnboardingTourPrefs.shouldAutoStart("", null, "store-old"));
+        assertFalse(OnboardingTourPrefs.shouldAutoStart("store-other", null, "store-active"));
+        assertFalse(OnboardingTourPrefs.shouldAutoStart("store-1", null, "  "));
+    }
+
+    @Test
+    public void spotlightTourOverlay_placesTooltipInsideSafeAreaForPhoneAndTablet() {
+        // Ponsel 390x844 (top search bar): tooltip harus di bawah target
+        SpotlightTourOverlayView.CardPlacement below = SpotlightTourOverlayView.computeCardPlacement(
+                0f, 36f, 390f, 800f,
+                true, 16f, 96f, 310f, 144f,
+                340f, 200f, 16f, 20f);
+        assertEquals(SpotlightTourOverlayView.PlacementSide.BELOW, below.side);
+        assertTrue(below.top >= 164f);
+        assertTrue(below.left >= 16f && below.left + 340f <= 374f);
+
+        // Ponsel 390x844 (FAB + Barang di kanan bawah): tooltip harus di atas target
+        SpotlightTourOverlayView.CardPlacement above = SpotlightTourOverlayView.computeCardPlacement(
+                0f, 36f, 390f, 800f,
+                true, 314f, 680f, 370f, 736f,
+                340f, 200f, 16f, 20f);
+        assertEquals(SpotlightTourOverlayView.PlacementSide.ABOVE, above.side);
+        assertTrue(above.top + 200f <= 660f);
+        assertTrue(above.top >= 52f);
+
+        // Tablet 1024x768 (panel keranjang kanan tinggi penuh): tooltip harus di kiri target
+        SpotlightTourOverlayView.CardPlacement left = SpotlightTourOverlayView.computeCardPlacement(
+                80f, 32f, 1024f, 740f,
+                true, 620f, 64f, 1020f, 736f,
+                360f, 210f, 16f, 20f);
+        assertEquals(SpotlightTourOverlayView.PlacementSide.LEFT, left.side);
+        assertTrue(left.left + 360f <= 600f);
+        assertTrue(left.left >= 96f);
+
+        // Fallback tanpa target: terpusat aman di dalam safe area
+        SpotlightTourOverlayView.CardPlacement centered = SpotlightTourOverlayView.computeCardPlacement(
+                0f, 36f, 390f, 800f,
+                false, 0f, 0f, 0f, 0f,
+                340f, 200f, 16f, 20f);
+        assertEquals(SpotlightTourOverlayView.PlacementSide.CENTER, centered.side);
+        assertTrue(centered.left >= 16f && centered.top >= 52f);
+    }
+
+    @Test
+    public void spotlightTourOverlay_cursorAnchorFlipsNearRightEdgeAndStaysInBounds() {
+        // Target dekat tepi kanan (tombol barcode / FAB kanan bawah): kursor menghadap kanan dari sisi kiri tombol
+        SpotlightTourOverlayView.CursorAnchor rightEdge = SpotlightTourOverlayView.computeCursorAnchor(
+                320f, 680f, 376f, 736f,
+                390f, 844f, 0f, 36f, 0f, 44f, 1f);
+        assertTrue(rightEdge.pointRight);
+        assertTrue(rightEdge.tipX >= 22f && rightEdge.tipX <= 384f);
+        assertTrue(rightEdge.tipY >= 44f && rightEdge.tipY <= 765f);
+
+        // Target di sisi kiri/tengah (kotak pencarian): kursor standar di kanan-tengah target
+        SpotlightTourOverlayView.CursorAnchor normal = SpotlightTourOverlayView.computeCursorAnchor(
+                16f, 96f, 310f, 144f,
+                390f, 844f, 0f, 36f, 0f, 44f, 1f);
+        assertFalse(normal.pointRight);
+        assertTrue(normal.tipX > 200f && normal.tipX < 368f);
+        assertTrue(normal.tipY >= 96f && normal.tipY <= 150f);
     }
 }

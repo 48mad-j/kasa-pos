@@ -10,6 +10,7 @@ import com.nata.pos.core.util.UnitConverter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Gabungan entitas {@link ProductEntity} beserta seluruh multi-satuannya. */
 public final class ProductWithUnits {
@@ -31,6 +32,35 @@ public final class ProductWithUnits {
             if (unit.isBase) return unit;
         }
         return units.isEmpty() ? null : units.get(0);
+    }
+
+    @Nullable
+    public ProductUnitEntity findUnitByConversion(int conversionQty) {
+        for (ProductUnitEntity unit : units) {
+            if (unit.conversionQty == conversionQty) return unit;
+        }
+        return null;
+    }
+
+    public boolean isBulkQuarterKg() {
+        return UnitConverter.isBulkQuarterBaseUnit(product.baseUnit)
+                && findUnitByConversion(4) != null;
+    }
+
+    @NonNull
+    public String getFormattedStockCompact() {
+        if (isBulkQuarterKg()) {
+            return UnitConverter.formatQuarterKgWeight(product.stockQty);
+        }
+        return product.stockQty + " " + product.baseUnit.toLowerCase(Locale.ROOT);
+    }
+
+    @NonNull
+    public String getFormattedMinStock() {
+        if (isBulkQuarterKg()) {
+            return UnitConverter.formatQuarterKgWeight(product.minStock);
+        }
+        return product.minStock + " " + product.baseUnit.toLowerCase(Locale.ROOT);
     }
 
     @NonNull

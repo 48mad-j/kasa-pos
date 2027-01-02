@@ -61,6 +61,7 @@
 
     <style name="Theme.Dokan.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.Dokan.BottomSheet</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 
     <style name="Theme.Kasa.BottomSheetDialog" parent="Theme.Dokan.BottomSheetDialog" />

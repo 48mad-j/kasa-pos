@@ -40,6 +40,7 @@ import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.auth.BiometricAuthHelper;
+import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
 
 import java.io.InputStream;
 
@@ -289,6 +290,7 @@ public class SetupFragment extends Fragment {
         btnSubmit.setEnabled(false);
         btnRestore.setEnabled(false);
         btnSubmit.setText("Menyimpan toko...");
+        final Context appContext = requireContext().getApplicationContext();
 
         viewModel.runIo(() -> {
             try {
@@ -302,6 +304,7 @@ public class SetupFragment extends Fragment {
                         appLockEnabled,
                         biometricEnabled);
                 UserEntity owner = viewModel.getAuthRepo().getSingleOwnerAccount(store.storeId);
+                OnboardingTourPrefs.markPendingForNewStore(appContext, store.storeId);
 
                 // Transisi rute dilakukan segera pasca commit agar aman terhadap rotasi layar.
                 viewModel.onStoreReadyAfterSetup(store, owner, appLockEnabled);
@@ -396,11 +399,13 @@ public class SetupFragment extends Fragment {
         isBusy = true;
         btnRestore.setEnabled(false);
         btnSubmit.setEnabled(false);
+        final Context appContext = requireContext().getApplicationContext();
 
         viewModel.runIo(() -> {
             try {
                 LocalBackupService.BackupRestoreResult result =
                         viewModel.getBackupService().restoreBackupOnFreshDevice(rawJson, pin);
+                OnboardingTourPrefs.clearPending(appContext);
                 viewModel.setAppLockEnabledInMemory(true);
                 viewModel.onStoreReadyForLogin(result.store);
                 mainHandler.post(() -> {

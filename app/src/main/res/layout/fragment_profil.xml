@@ -735,7 +735,7 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Panduan 10 Langkah"
+                            android:text="@string/tour_menu_label"
                             android:textColor="@color/dokan_text"
                             android:textSize="12sp" />
                     </LinearLayout>

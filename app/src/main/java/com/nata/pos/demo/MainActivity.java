@@ -4,16 +4,24 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewParent;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -37,6 +45,8 @@ import com.nata.pos.core.domain.AppTab;
 import com.nata.pos.demo.ui.auth.PinLoginFragment;
 import com.nata.pos.demo.ui.barang.BarangFragment;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
+import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
+import com.nata.pos.demo.ui.common.SpotlightTourOverlayView;
 import com.nata.pos.demo.ui.kasir.KasirFragment;
 import com.nata.pos.demo.ui.profil.ProfilFragment;
 import com.nata.pos.demo.ui.setup.SetupFragment;
@@ -49,7 +59,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Host Activity Utama KASA POS:
  * - Mendukung navigasi bawah (< 840dp) dan rail samping (>= 840dp) via NavigationBarView
  * - Tablet (>= 600dp) selalu memakai mode terang KASA; ponsel mendukung Terang, Gelap, dan Sistem
- * - Badge jumlah stok kritis/habis live pada tab Barang, skala teks Normal/Besar, dan Panduan 10 Langkah
+ * - Badge jumlah stok kritis/habis live pada tab Barang, skala teks Normal/Besar, dan Tutorial Interaktif 6 Langkah
  */
 public class MainActivity extends AppCompatActivity {
     public static final String PREFS_UI = "kasa_ui_prefs";
@@ -57,17 +67,96 @@ public class MainActivity extends AppCompatActivity {
     public static final String KEY_THEME_MODE = "dokan_theme_mode";
     private static final float FONT_SCALE_LARGE = 1.12f;
 
-    private static final String[][] TOUR_STEPS = {
-        {"Atur toko dalam 2 langkah", "Isi nama toko, PIN 4 digit, dan opsi sidik jari di langkah 1, lalu pertanyaan pengaman di langkah 2 jika suatu saat lupa PIN."},
-        {"Kunci PIN 4 digit dan Sidik Jari", "Buka aplikasi lewat PIN 4 digit atau sidik jari HP. Jika tidak perlu layar kunci, matikan kapan saja di menu Profil > Keamanan."},
-        {"Kasir 3 tampilan: Daftar, Grid, Pemindai", "Pilih tampilan Daftar, Grid foto, atau Pemindai barcode sesuai kenyamanan tanpa kehilangan isi keranjang belanja."},
-        {"Multi-satuan langsung di kartu barang", "Barang eceran dan grosir (seperti Bungkus dan Dus) bisa langsung diketuk satuannya dari daftar maupun grid foto."},
-        {"Pindai barcode dan tambah barang cepat", "Ketuk ikon barcode untuk memindai dengan autofokus dan zoom. Jika barcode belum terdaftar, form Tambah Barang terbuka otomatis lalu barang langsung masuk keranjang."},
-        {"Bayar Tunai, Transfer, QRIS, atau Kasbon", "Ketuk bilah Bayar di bawah atau panel Keranjang di tablet untuk memilih cara bayar lalu cetak struk atau kirim ke WhatsApp."},
-        {"Kelola barang, foto, dan tanggal kedaluwarsa", "Tambahkan foto produk opsional dan pilih tanggal kedaluwarsa langsung dari kalender tanpa perlu mengetik manual."},
-        {"Daftar kulakan dan impor Excel/CSV", "Buka Kulakan untuk melihat barang yang stoknya menipis, atau impor banyak barang sekaligus dari file Excel (.xlsx) atau CSV."},
-        {"Riwayat transaksi dan buku kasbon", "Cek nota penjualan, batalkan transaksi jika perlu, serta catat cicilan atau pelunasan kasbon lengkap dengan bukti pembayaran."},
-        {"Laporan Laba dan Pengaturan Toko", "Pantau Omzet, Laba Bersih, dan Kasbon di tab Profil, lalu atur printer Bluetooth, tampilan struk, dan cadangan data offline."}
+    private static final String STATE_TOUR_ACTIVE = "state_tour_active";
+    private static final String STATE_TOUR_INDEX = "state_tour_index";
+    private static final String STATE_TOUR_AUTO = "state_tour_auto";
+    private static final String STATE_TOUR_RETURN_TAB = "state_tour_return_tab";
+
+    private static final class TourStep {
+        @NonNull final AppTab tab;
+        @NonNull final String title;
+        @NonNull final String body;
+        @Nullable final String emptyCartBody;
+        @IdRes final int primaryTargetId;
+        @IdRes final int secondaryTargetId;
+        final boolean isPaymentStep;
+        final boolean scrollIntoView;
+
+        TourStep(
+                @NonNull AppTab tab,
+                @NonNull String title,
+                @NonNull String body,
+                @Nullable String emptyCartBody,
+                @IdRes int primaryTargetId,
+                @IdRes int secondaryTargetId,
+                boolean isPaymentStep,
+                boolean scrollIntoView) {
+            this.tab = tab;
+            this.title = title;
+            this.body = body;
+            this.emptyCartBody = emptyCartBody;
+            this.primaryTargetId = primaryTargetId;
+            this.secondaryTargetId = secondaryTargetId;
+            this.isPaymentStep = isPaymentStep;
+            this.scrollIntoView = scrollIntoView;
+        }
+    }
+
+    private static final TourStep[] TOUR_STEPS = {
+        new TourStep(
+                AppTab.KASIR,
+                "Cari barang cepat",
+                "Ketik nama barang, kategori, atau arahkan scanner eksternal ke kolom ini untuk menemukan produk langsung.",
+                null,
+                R.id.boxKasirSearch,
+                R.id.etKasirSearch,
+                false,
+                false),
+        new TourStep(
+                AppTab.KASIR,
+                "Scan barcode kamera",
+                "Ketuk ikon barcode ini untuk memindai dengan kamera HP. Jika kode belum terdaftar, form tambah barang langsung terbuka.",
+                null,
+                R.id.btnKasirBarcodeQuick,
+                0,
+                false,
+                false),
+        new TourStep(
+                AppTab.KASIR,
+                "Keranjang dan pembayaran",
+                "Ketuk area ini untuk mengatur jumlah barang, lalu pilih Tunai, Transfer, QRIS, atau Kasbon dalam satu layar.",
+                "Saat Anda memilih barang di katalog, bilah Bayar muncul di bagian bawah ini untuk menyelesaikan Tunai, Transfer, QRIS, atau Kasbon.",
+                R.id.tabletCartPane,
+                R.id.stickyCartBar,
+                true,
+                false),
+        new TourStep(
+                AppTab.BARANG,
+                "Tambah barang baru",
+                "Ketuk tombol plus ini untuk menambah produk satuan biasa atau curah timbang, lengkap dengan stok dan harga modal.",
+                null,
+                R.id.btnBarangAdd,
+                0,
+                false,
+                false),
+        new TourStep(
+                AppTab.TRANSAKSI,
+                "Riwayat dan buku kasbon",
+                "Pindah antara Riwayat Transaksi dan Buku Kasbon di sini untuk melihat nota, cetak ulang struk, atau mencatat cicilan pelanggan.",
+                null,
+                R.id.panelTrxModeTabs,
+                0,
+                false,
+                false),
+        new TourStep(
+                AppTab.PROFIL,
+                "Pengaturan dan ulangi tutorial",
+                "Kelola identitas toko, laporan laba, printer Bluetooth, dan cadangan data di tab Profil. Ketuk kartu Tutorial Interaktif ini kapan saja untuk mengulangi panduan.",
+                null,
+                R.id.menuOnboardingTour,
+                0,
+                false,
+                true)
     };
 
     private PosAppViewModel viewModel;
@@ -85,12 +174,22 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton btnTopLogout;
     private NavigationBarView bottomNavigation;
 
-    private View tourOverlayRoot;
+    private SpotlightTourOverlayView tourOverlayRoot;
     private TextView tvTourStepPill;
+    private LinearLayout tourStepProgressRow;
     private TextView tvTourTitle;
     private TextView tvTourBody;
+    private MaterialButton btnTourPrev;
     private MaterialButton btnTourNext;
+    private final Handler tourHandler = new Handler(Looper.getMainLooper());
     private int tourIndex = 0;
+    private boolean tourActive = false;
+    private boolean tourAutoStarted = false;
+    @Nullable private AppTab tourReturnTab = null;
+    private int tourBindToken = 0;
+    private int restoredTourIndex = -1;
+    private boolean restoredTourAuto = false;
+    @Nullable private AppTab restoredTourReturnTab = null;
 
     private PosAppViewModel.ScreenRoute renderedRoute = null;
     private AppTab renderedTab = null;
@@ -179,17 +278,50 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation = findViewById(R.id.bottomNavigation);
         btnTopLogout = findViewById(R.id.btnTopLogout);
 
+        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_TOUR_ACTIVE, false)) {
+            restoredTourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1,
+                    savedInstanceState.getInt(STATE_TOUR_INDEX, 0)));
+            restoredTourAuto = savedInstanceState.getBoolean(STATE_TOUR_AUTO, false);
+            String savedReturn = savedInstanceState.getString(STATE_TOUR_RETURN_TAB, null);
+            if (savedReturn != null) {
+                try {
+                    restoredTourReturnTab = AppTab.valueOf(savedReturn);
+                } catch (IllegalArgumentException ignored) {
+                    restoredTourReturnTab = AppTab.KASIR;
+                }
+            }
+        }
+
         tourOverlayRoot = findViewById(R.id.tourOverlayRoot);
         tvTourStepPill = findViewById(R.id.tvTourStepPill);
+        tourStepProgressRow = findViewById(R.id.tourStepProgressRow);
         tvTourTitle = findViewById(R.id.tvTourTitle);
         tvTourBody = findViewById(R.id.tvTourBody);
+        btnTourPrev = findViewById(R.id.btnTourPrev);
         btnTourNext = findViewById(R.id.btnTourNext);
-        findViewById(R.id.btnTourSkip).setOnClickListener(v -> hideOnboardingTour());
+        findViewById(R.id.btnTourSkip).setOnClickListener(v -> hideOnboardingTour(true));
+        btnTourPrev.setOnClickListener(v -> retreatTourStep());
         btnTourNext.setOnClickListener(v -> advanceTourStep());
+        tourOverlayRoot.setInteractionListener(new SpotlightTourOverlayView.InteractionListener() {
+            @Override
+            public void onTargetTapped() {
+                advanceTourStep();
+            }
+
+            @Override
+            public void onEscapePressed() {
+                hideOnboardingTour(true);
+            }
+        });
+        tourOverlayRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (tourActive && ((r - l) != (or - ol) || (b - t) != (ob - ot))) {
+                bindCurrentTourTarget(false);
+            }
+        });
         tourBackCallback = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
-                hideOnboardingTour();
+                hideOnboardingTour(true);
             }
         };
         getOnBackPressedDispatcher().addCallback(this, tourBackCallback);
@@ -210,6 +342,7 @@ public class MainActivity extends AppCompatActivity {
         viewModel.getCurrentStore().observe(this, store -> {
             renderHeaderMeta(store);
             refreshLowStockNavBadge();
+            maybeAutoStartFirstTimeTour();
         });
         viewModel.getCurrentUser().observe(this, user -> {
             renderHeaderMeta(viewModel.getStoreValue());
@@ -234,31 +367,300 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void startOnboardingTour() {
-        tourIndex = 0;
-        renderTourStep();
+        AppTab currentTab = viewModel.getSelectedTab().getValue();
+        startOnboardingTourInternal(false, 0, currentTab != null ? currentTab : AppTab.PROFIL);
+    }
+
+    private void startOnboardingTourInternal(boolean autoStarted, int startIndex, @NonNull AppTab returnTab) {
+        if (viewModel.getScreenRoute().getValue() != PosAppViewModel.ScreenRoute.MAIN) {
+            return;
+        }
+        hideSoftKeyboard();
+        tourAutoStarted = autoStarted;
+        tourReturnTab = returnTab;
+        tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, startIndex));
+        tourActive = true;
+        tourOverlayRoot.prepareForShow();
         tourOverlayRoot.setVisibility(View.VISIBLE);
         if (tourBackCallback != null) tourBackCallback.setEnabled(true);
-        KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ACTION, "Memulai Panduan Aplikasi (10 Langkah)", false);
+        KasaDiagnosticsLog.log(
+                KasaDiagnosticsLog.Category.ACTION,
+                autoStarted
+                        ? "Memulai Tutorial Interaktif otomatis (akun baru, 6 langkah)"
+                        : "Mengulangi Tutorial Interaktif dari Profil (6 langkah)",
+                false);
+        renderTourStep(false);
     }
 
-    private void hideOnboardingTour() {
-        if (tourOverlayRoot != null) tourOverlayRoot.setVisibility(View.GONE);
+    private void maybeAutoStartFirstTimeTour() {
+        if (tourActive) return;
+        if (viewModel.getScreenRoute().getValue() != PosAppViewModel.ScreenRoute.MAIN) return;
+
+        if (restoredTourIndex >= 0) {
+            int idx = restoredTourIndex;
+            boolean wasAuto = restoredTourAuto;
+            AppTab retTab = restoredTourReturnTab != null ? restoredTourReturnTab : AppTab.KASIR;
+            restoredTourIndex = -1;
+            restoredTourReturnTab = null;
+            startOnboardingTourInternal(wasAuto, idx, retTab);
+            return;
+        }
+
+        StoreEntity store = viewModel.getStoreValue();
+        if (store == null) return;
+        if (OnboardingTourPrefs.consumePendingIfMatches(this, store.storeId)) {
+            startOnboardingTourInternal(true, 0, AppTab.KASIR);
+        }
+    }
+
+    private void hideOnboardingTour(boolean restoreTab) {
+        tourBindToken++;
+        tourHandler.removeCallbacksAndMessages(null);
+        boolean wasActive = tourActive;
+        AppTab returnTo = tourReturnTab;
+        tourActive = false;
+        tourReturnTab = null;
+
+        if (tourOverlayRoot != null) {
+            tourOverlayRoot.clearSpotlight();
+            tourOverlayRoot.setVisibility(View.GONE);
+        }
         if (tourBackCallback != null) tourBackCallback.setEnabled(false);
+
+        if (wasActive && restoreTab && returnTo != null
+                && viewModel.getScreenRoute().getValue() == PosAppViewModel.ScreenRoute.MAIN) {
+            if (viewModel.getSelectedTab().getValue() != returnTo) {
+                viewModel.selectTab(returnTo);
+            }
+            renderTab(returnTo);
+        }
     }
 
-    private void renderTourStep() {
-        tvTourStepPill.setText("Langkah " + (tourIndex + 1) + " dari " + TOUR_STEPS.length);
-        tvTourTitle.setText(TOUR_STEPS[tourIndex][0]);
-        tvTourBody.setText(TOUR_STEPS[tourIndex][1]);
-        btnTourNext.setText(tourIndex == TOUR_STEPS.length - 1 ? "Selesai" : "Lanjut");
+    private void renderTourStep(boolean animateTransition) {
+        if (!tourActive || tourIndex < 0 || tourIndex >= TOUR_STEPS.length) return;
+        TourStep step = TOUR_STEPS[tourIndex];
+
+        tvTourStepPill.setText(getString(R.string.tour_step_counter, tourIndex + 1, TOUR_STEPS.length));
+        tvTourTitle.setText(step.title);
+        tvTourBody.setText(step.body);
+        btnTourPrev.setVisibility(tourIndex > 0 ? View.VISIBLE : View.GONE);
+        boolean isLast = tourIndex == TOUR_STEPS.length - 1;
+        btnTourNext.setText(isLast
+                ? (tourAutoStarted ? R.string.tour_btn_start_selling : R.string.tour_btn_done)
+                : R.string.tour_btn_next);
+        renderTourProgressSegments(tourIndex);
+
+        if (viewModel.getSelectedTab().getValue() != step.tab) {
+            viewModel.selectTab(step.tab);
+        }
+        if (renderedTab != step.tab) {
+            renderTab(step.tab);
+        }
+        if (!getSupportFragmentManager().isStateSaved()) {
+            getSupportFragmentManager().executePendingTransactions();
+        }
+
+        bindCurrentTourTarget(animateTransition);
+    }
+
+    private void renderTourProgressSegments(int activeIndex) {
+        if (tourStepProgressRow == null) return;
+        tourStepProgressRow.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        int gapPx = (int) (4f * d);
+        int activeColor = getColor(R.color.dokan_primary);
+        int idleColor = getColor(R.color.dokan_border);
+        for (int i = 0; i < TOUR_STEPS.length; i++) {
+            View seg = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) lp.setMarginStart(gapPx);
+            seg.setLayoutParams(lp);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(3f * d);
+            bg.setColor(i <= activeIndex ? activeColor : idleColor);
+            seg.setBackground(bg);
+            tourStepProgressRow.addView(seg);
+        }
+    }
+
+    private void bindCurrentTourTarget(boolean animateTransition) {
+        if (!tourActive || tourIndex < 0 || tourIndex >= TOUR_STEPS.length) return;
+        final TourStep step = TOUR_STEPS[tourIndex];
+        final int token = ++tourBindToken;
+        tourHandler.removeCallbacksAndMessages(null);
+        scheduleSpotlightResolve(step, token, animateTransition, 0, false);
+    }
+
+    private void scheduleSpotlightResolve(
+            @NonNull TourStep step,
+            int token,
+            boolean animateTransition,
+            int attempt,
+            boolean scrolledOnce) {
+        tourOverlayRoot.post(() -> {
+            if (token != tourBindToken || !tourActive || isFinishing() || isDestroyed()) return;
+
+            Fragment currentFrag = getSupportFragmentManager().findFragmentById(R.id.fragmentContainer);
+            View fragRoot = currentFrag != null ? currentFrag.getView() : null;
+            if (fragRoot == null || !fragRoot.isLaidOut() || tourOverlayRoot.getWidth() <= 0) {
+                if (attempt < 12) {
+                    tourHandler.postDelayed(
+                            () -> scheduleSpotlightResolve(step, token, animateTransition, attempt + 1, scrolledOnce),
+                            32L);
+                } else {
+                    tourOverlayRoot.setSpotlightTarget(null, null, false);
+                }
+                return;
+            }
+
+            if (step.scrollIntoView && !scrolledOnce) {
+                View target = findVisibleView(fragRoot, step.primaryTargetId);
+                if (target != null && scrollViewIntoViewport(target)) {
+                    tourHandler.postDelayed(
+                            () -> scheduleSpotlightResolve(step, token, animateTransition, attempt, true),
+                            32L);
+                    return;
+                }
+            }
+
+            String zoneHint = null;
+            RectF spotRect = null;
+            if (step.isPaymentStep) {
+                View tabletCart = findVisibleView(fragRoot, step.primaryTargetId);
+                View phoneCartBar = findVisibleView(fragRoot, step.secondaryTargetId);
+                if (tabletCart != null) {
+                    spotRect = rectInOverlay(tabletCart);
+                    tvTourBody.setText(step.body);
+                } else if (phoneCartBar != null) {
+                    spotRect = rectInOverlay(phoneCartBar);
+                    tvTourBody.setText(step.body);
+                } else {
+                    // Keranjang ponsel masih kosong pada akun baru: sorot posisi bilah Bayar di bagian bawah.
+                    spotRect = computeEmptyPhonePaymentZone();
+                    if (step.emptyCartBody != null) {
+                        tvTourBody.setText(step.emptyCartBody);
+                    }
+                    zoneHint = "Area bilah Bayar (muncul saat barang dipilih)";
+                }
+            } else {
+                View target = findVisibleView(fragRoot, step.primaryTargetId);
+                if (target == null && step.secondaryTargetId != 0) {
+                    target = findVisibleView(fragRoot, step.secondaryTargetId);
+                }
+                if (target != null) {
+                    spotRect = rectInOverlay(target);
+                } else if (attempt < 10) {
+                    tourHandler.postDelayed(
+                            () -> scheduleSpotlightResolve(step, token, animateTransition, attempt + 1, scrolledOnce),
+                            32L);
+                    return;
+                }
+            }
+
+            tourOverlayRoot.setSpotlightTarget(spotRect, zoneHint, animateTransition);
+            ViewCompat.setAccessibilityPaneTitle(tourOverlayRoot, step.title);
+            btnTourNext.requestFocus();
+        });
+    }
+
+    @Nullable
+    private View findVisibleView(@NonNull View root, @IdRes int id) {
+        if (id == 0) return null;
+        View found = root.findViewById(id);
+        if (found == null || found.getVisibility() != View.VISIBLE
+                || found.getWidth() <= 0 || found.getHeight() <= 0) {
+            return null;
+        }
+        return found;
+    }
+
+    private boolean scrollViewIntoViewport(@NonNull View target) {
+        ViewParent parent = target.getParent();
+        ScrollView scrollView = null;
+        while (parent instanceof View) {
+            if (parent instanceof ScrollView) {
+                scrollView = (ScrollView) parent;
+                break;
+            }
+            parent = parent.getParent();
+        }
+        if (scrollView == null || scrollView.getHeight() <= 0) return false;
+
+        int topInScroll = 0;
+        View cursor = target;
+        while (cursor != null && cursor != scrollView) {
+            topInScroll += cursor.getTop();
+            ViewParent p = cursor.getParent();
+            cursor = (p instanceof View) ? (View) p : null;
+        }
+        int bottomInScroll = topInScroll + target.getHeight();
+        int curY = scrollView.getScrollY();
+        int viewH = scrollView.getHeight();
+        int margin = (int) (24f * getResources().getDisplayMetrics().density);
+        if (topInScroll >= curY + margin && bottomInScroll <= curY + viewH - margin) {
+            return false;
+        }
+        int desiredY = Math.max(0, bottomInScroll - viewH + margin * 2);
+        scrollView.scrollTo(0, desiredY);
+        return true;
+    }
+
+    @NonNull
+    private RectF rectInOverlay(@NonNull View target) {
+        int[] overlayLoc = new int[2];
+        int[] targetLoc = new int[2];
+        tourOverlayRoot.getLocationInWindow(overlayLoc);
+        target.getLocationInWindow(targetLoc);
+        float left = targetLoc[0] - overlayLoc[0];
+        float top = targetLoc[1] - overlayLoc[1];
+        return new RectF(left, top, left + target.getWidth(), top + target.getHeight());
+    }
+
+    @Nullable
+    private RectF computeEmptyPhonePaymentZone() {
+        if (fragmentContainer == null || fragmentContainer.getWidth() <= 0 || fragmentContainer.getHeight() <= 0) {
+            return null;
+        }
+        RectF fragRect = rectInOverlay(fragmentContainer);
+        float d = getResources().getDisplayMetrics().density;
+        float horizMargin = 16f * d;
+        float bottomMargin = 10f * d;
+        float barHeight = 60f * d;
+        float left = fragRect.left + horizMargin;
+        float right = fragRect.right - horizMargin;
+        float bottom = fragRect.bottom - bottomMargin;
+        float top = bottom - barHeight;
+        if (right <= left || top < fragRect.top) return null;
+        return new RectF(left, top, right, bottom);
     }
 
     private void advanceTourStep() {
+        if (!tourActive) return;
         if (tourIndex + 1 >= TOUR_STEPS.length) {
-            hideOnboardingTour();
+            // Pada replay manual, langkah terakhir sudah berada di tab Profil.
+            hideOnboardingTour(tourAutoStarted);
         } else {
             tourIndex++;
-            renderTourStep();
+            renderTourStep(true);
+        }
+    }
+
+    private void retreatTourStep() {
+        if (!tourActive || tourIndex <= 0) return;
+        tourIndex--;
+        renderTourStep(true);
+    }
+
+    private void hideSoftKeyboard() {
+        View focused = getCurrentFocus();
+        if (focused == null) focused = findViewById(R.id.rootContainer);
+        if (focused != null) {
+            focused.clearFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
         }
     }
 
@@ -294,6 +696,10 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer), (v, insets) -> {
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+
+            if (tourOverlayRoot != null) {
+                tourOverlayRoot.setSafeAreaInsets(sys.left, sys.top, sys.right, sys.bottom);
+            }
 
             topAppBar.setPadding(
                     topAppBar.getPaddingLeft(),
@@ -338,6 +744,7 @@ public class MainActivity extends AppCompatActivity {
         renderedRoute = route;
 
         if (route == PosAppViewModel.ScreenRoute.SETUP) {
+            hideOnboardingTour(false);
             topAppBar.setVisibility(View.GONE);
             if (topAppBarDivider != null) topAppBarDivider.setVisibility(View.GONE);
             bottomNavContainer.setVisibility(View.GONE);
@@ -347,6 +754,7 @@ public class MainActivity extends AppCompatActivity {
                 replaceFragment(new SetupFragment(), "setup");
             }
         } else if (route == PosAppViewModel.ScreenRoute.PIN_LOGIN) {
+            hideOnboardingTour(false);
             topAppBar.setVisibility(View.GONE);
             if (topAppBarDivider != null) topAppBarDivider.setVisibility(View.GONE);
             bottomNavContainer.setVisibility(View.GONE);
@@ -364,6 +772,7 @@ public class MainActivity extends AppCompatActivity {
             refreshLowStockNavBadge();
             AppTab tab = viewModel.getSelectedTab().getValue();
             renderTab(tab != null ? tab : AppTab.KASIR);
+            maybeAutoStartFirstTimeTour();
         }
         ViewCompat.requestApplyInsets(findViewById(R.id.rootContainer));
     }
@@ -405,12 +814,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateHeaderActionButtons() {
-        boolean onKasir = viewModel.getSelectedTab().getValue() == AppTab.KASIR;
-        boolean hasItems = !viewModel.getCartValue().isEmpty();
         if (btnTopScanBarcode != null) {
             btnTopScanBarcode.setVisibility(View.GONE);
         }
-        btnTopResetCart.setVisibility(onKasir && hasItems ? View.VISIBLE : View.GONE);
+        // Tombol hapus keranjang hanya berada di header Keranjang (dengan konfirmasi) agar tidak dobel di App Bar.
+        btnTopResetCart.setVisibility(View.GONE);
         if (btnTopLogout != null) {
             btnTopLogout.setVisibility(viewModel.isAppLockEnabledValue() ? View.VISIBLE : View.GONE);
         }
@@ -512,7 +920,23 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_TOUR_ACTIVE, tourActive);
+        outState.putInt(STATE_TOUR_INDEX, tourIndex);
+        outState.putBoolean(STATE_TOUR_AUTO, tourAutoStarted);
+        if (tourReturnTab != null) {
+            outState.putString(STATE_TOUR_RETURN_TAB, tourReturnTab.name());
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        tourBindToken++;
+        tourHandler.removeCallbacksAndMessages(null);
+        if (tourOverlayRoot != null) {
+            tourOverlayRoot.cancelAnimations();
+        }
         dismissActiveDialog();
         super.onDestroy();
     }

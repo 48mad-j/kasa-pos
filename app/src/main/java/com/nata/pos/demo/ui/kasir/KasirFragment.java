@@ -13,7 +13,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -40,6 +39,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -63,6 +63,7 @@ import com.nata.pos.core.domain.CartMutationResult;
 import com.nata.pos.core.domain.CartState;
 import com.nata.pos.core.service.ReceiptFormatter;
 import com.nata.pos.core.util.CurrencyFormatter;
+import com.nata.pos.core.util.UnitConverter;
 import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
@@ -83,9 +84,10 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Modul 2 Kasir Terpadu KASA POS:
- * - Satu katalog, satu keranjang, satu alur transaksi untuk semua jenis usaha
- * - Pengalih Daftar / Grid Foto Multi-Satuan / Mode Pemindai (tersimpan per toko)
- * - Keranjang, diskon, metode bayar, pencarian, dan kategori tetap utuh saat berpindah mode atau rotasi
+ * - 1 tombol kamera barcode + 2 tampilan seragam (Daftar & Grid)
+ * - Floating BottomSheet pilih takaran/satuan untuk barang curah (1/4, 1/2, 1 Kg) dan multi-satuan
+ * - Checkout 1-langkah (daftar item, diskon, dan metode bayar dalam 1 halaman dengan tombol Bayar sticky)
+ * - Dukungan scanner barcode eksternal USB/Bluetooth via Enter di kolom pencarian
  */
 public class KasirFragment extends Fragment {
     private static final String CATEGORY_ALL = "Semua";
@@ -94,48 +96,31 @@ public class KasirFragment extends Fragment {
     private static final String STATE_CATEGORY = "state_kasir_category";
     private static final String STATE_METHOD = "state_kasir_method";
     private static final String STATE_VIEW_MODE = "state_kasir_view_mode";
-    private static final String STATE_SCANNER_SELECTED_KEY = "state_scanner_selected_key";
 
     private enum CatalogViewMode {
         LIST,
-        GRID,
-        SCANNER
+        GRID
     }
 
     private PosAppViewModel viewModel;
     private final ReceiptPrinter printer = new ReceiptPrinter(this);
 
-    private View panelSearchRow;
-    private View panelScannerBar;
     private EditText etSearch;
-    private EditText etScannerInput;
-    private TextView tvScannerModeFeedback;
-    private RecyclerView rvScannerSuggestions;
-    private View scrollCategories;
     private LinearLayout containerCategoryTabs;
     private ImageButton btnViewModeList;
     private ImageButton btnViewModeGrid;
-    private ImageButton btnViewModeScanner;
 
     @Nullable private MaterialButton btnModeTunai;
     @Nullable private MaterialButton btnModeKasbon;
     private View panelQuickRail;
     private LinearLayout containerQuickRail;
     private RecyclerView rvProducts;
-    private View panelScannerTable;
-    private RecyclerView rvScannerCartTable;
-    private View panelScannerEmpty;
-    private View panelScannerActions;
-    private MaterialButton btnScannerEditQty;
-    private MaterialButton btnScannerRemoveItem;
     private View progressLoading;
     private View panelEmpty;
     private TextView tvEmpty;
     private MaterialButton btnEmptyAction;
 
     private KasirProductAdapter productAdapter;
-    private ScannerCartAdapter scannerCartAdapter;
-    private ScannerSuggestionAdapter scannerSuggestionAdapter;
 
     // Sticky Cart Bar Ponsel
     @Nullable private View stickyCartBar;
@@ -147,9 +132,10 @@ public class KasirFragment extends Fragment {
     @Nullable private CartPanelHolder tabletCartHolder;
     @Nullable private CartPanelHolder sheetCartHolder;
     @Nullable private BottomSheetDialog activeCartSheet;
-    @Nullable private BottomSheetDialog activeMoreUnitsSheet;
+    @Nullable private BottomSheetDialog activeUnitPickerSheet;
+    @Nullable private Runnable activeUnitPickerRefresher;
     @Nullable private BottomSheetDialog activeReceiptSheet;
-    @Nullable private Dialog activeQtyDialog;
+    @Nullable private Dialog activeConfirmDialog;
     @Nullable private Dialog activeQuickAddDialog;
     @Nullable private ProductFormDialogHelper.PhotoPickCallback pendingPhotoPickCallback;
     private final BarcodeSheet scanner = new BarcodeSheet(this);
@@ -183,17 +169,12 @@ public class KasirFragment extends Fragment {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicLong loadProductsSeq = new AtomicLong(0L);
-    private final AtomicLong scannerSearchSeq = new AtomicLong(0L);
     private final Runnable searchDebounceRunnable = this::loadProducts;
-    private final Runnable scannerSuggestDebounceRunnable = this::loadScannerSuggestions;
     private int lastObservedDataVersion = -1;
 
     private CatalogViewMode viewMode = CatalogViewMode.LIST;
-    private int currentGridSpan = 2;
     private String defaultCheckoutMethod = PosConstants.PaymentMethod.TUNAI;
     private String currentSearchQuery = "";
-    private String scannerQuery = "";
-    @Nullable private String selectedScannerKey = null;
     @Nullable private List<ProductWithUnits> catalog;
     private String selectedCategory = CATEGORY_ALL;
     private List<String> lastCategories = new ArrayList<>();
@@ -216,36 +197,21 @@ public class KasirFragment extends Fragment {
             currentSearchQuery = savedInstanceState.getString(STATE_SEARCH_QUERY, "");
             selectedCategory = savedInstanceState.getString(STATE_CATEGORY, CATEGORY_ALL);
             defaultCheckoutMethod = savedInstanceState.getString(STATE_METHOD, PosConstants.PaymentMethod.TUNAI);
-            selectedScannerKey = savedInstanceState.getString(STATE_SCANNER_SELECTED_KEY, null);
-            String savedMode = savedInstanceState.getString(STATE_VIEW_MODE, null);
-            viewMode = parseViewMode(savedMode);
+            viewMode = parseViewMode(savedInstanceState.getString(STATE_VIEW_MODE, null));
         } else {
             viewMode = loadSavedViewMode();
         }
 
-        panelSearchRow = view.findViewById(R.id.panelKasirSearchRow);
-        panelScannerBar = view.findViewById(R.id.panelKasirScannerBar);
         etSearch = view.findViewById(R.id.etKasirSearch);
-        etScannerInput = view.findViewById(R.id.etKasirScannerInput);
-        tvScannerModeFeedback = view.findViewById(R.id.tvScannerModeFeedback);
-        rvScannerSuggestions = view.findViewById(R.id.rvScannerSuggestions);
-        scrollCategories = view.findViewById(R.id.scrollKasirCategories);
         containerCategoryTabs = view.findViewById(R.id.containerKasirCategoryTabs);
         btnViewModeList = view.findViewById(R.id.btnViewModeList);
         btnViewModeGrid = view.findViewById(R.id.btnViewModeGrid);
-        btnViewModeScanner = view.findViewById(R.id.btnViewModeScanner);
 
         btnModeTunai = view.findViewById(R.id.btnKasirModeTunai);
         btnModeKasbon = view.findViewById(R.id.btnKasirModeKasbon);
         panelQuickRail = view.findViewById(R.id.panelKasirQuickRail);
         containerQuickRail = view.findViewById(R.id.containerKasirQuickRail);
         rvProducts = view.findViewById(R.id.rvKasirProducts);
-        panelScannerTable = view.findViewById(R.id.panelKasirScannerTable);
-        rvScannerCartTable = view.findViewById(R.id.rvScannerCartTable);
-        panelScannerEmpty = view.findViewById(R.id.panelScannerEmpty);
-        panelScannerActions = view.findViewById(R.id.panelScannerActions);
-        btnScannerEditQty = view.findViewById(R.id.btnScannerEditQty);
-        btnScannerRemoveItem = view.findViewById(R.id.btnScannerRemoveItem);
         progressLoading = view.findViewById(R.id.progressKasirLoading);
         panelEmpty = view.findViewById(R.id.panelKasirEmpty);
         tvEmpty = view.findViewById(R.id.tvKasirEmpty);
@@ -260,11 +226,10 @@ public class KasirFragment extends Fragment {
 
         btnViewModeList.setOnClickListener(v -> setCatalogViewMode(CatalogViewMode.LIST));
         btnViewModeGrid.setOnClickListener(v -> setCatalogViewMode(CatalogViewMode.GRID));
-        btnViewModeScanner.setOnClickListener(v -> setCatalogViewMode(CatalogViewMode.SCANNER));
 
         productAdapter = new KasirProductAdapter(new KasirProductAdapter.Listener() {
             @Override
-            public void onUnitAddClicked(@NonNull ProductWithUnits product, @NonNull ProductUnitEntity unit) {
+            public void onSingleUnitAdd(@NonNull ProductWithUnits product, @NonNull ProductUnitEntity unit) {
                 addUnitToCart(product.product, unit);
             }
 
@@ -280,8 +245,8 @@ public class KasirFragment extends Fragment {
             }
 
             @Override
-            public void onMoreUnitsClicked(@NonNull ProductWithUnits product) {
-                showMoreUnitsBottomSheet(product);
+            public void onMultiUnitPickerClicked(@NonNull ProductWithUnits product) {
+                showUnitPickerSheet(product);
             }
         });
         rvProducts.setAdapter(productAdapter);
@@ -290,29 +255,6 @@ public class KasirFragment extends Fragment {
                 updateGridLayoutManagerForWidth(r - l);
             }
         });
-
-        scannerCartAdapter = new ScannerCartAdapter(item -> {
-            selectedScannerKey = item.getKey();
-            renderScannerTable(viewModel.getCartValue());
-        });
-        rvScannerCartTable.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rvScannerCartTable.setAdapter(scannerCartAdapter);
-
-        scannerSuggestionAdapter = new ScannerSuggestionAdapter(pw -> {
-            ProductUnitEntity base = pw.getBaseUnitEntry();
-            if (base == null) return;
-            CartMutationResult res = viewModel.addToCart(pw.product, base, 1);
-            if (res.success && res.item != null) {
-                selectedScannerKey = res.item.getKey();
-                showScannerFeedback("Ditambahkan: +1 " + pw.product.name + " (" + base.unitName + ")");
-                etScannerInput.setText("");
-                rvScannerSuggestions.setVisibility(View.GONE);
-            } else if (res.errorMessage != null) {
-                showScannerFeedback(res.errorMessage);
-            }
-        });
-        rvScannerSuggestions.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rvScannerSuggestions.setAdapter(scannerSuggestionAdapter);
 
         if (!currentSearchQuery.isEmpty()) {
             etSearch.setText(currentSearchQuery);
@@ -325,38 +267,19 @@ public class KasirFragment extends Fragment {
                 mainHandler.postDelayed(searchDebounceRunnable, 160L);
             }
         });
+        // Tetap dukung scanner barcode eksternal USB/Bluetooth (HID) via Enter di kolom pencarian
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH && !currentSearchQuery.isEmpty()) {
-                tryBarcodeScan(currentSearchQuery, true, null);
-                return true;
-            }
-            return false;
-        });
-
-        etScannerInput.addTextChangedListener(new SimpleWatcher() {
-            @Override
-            public void afterTextChanged(Editable s) {
-                scannerQuery = s != null ? s.toString().trim() : "";
-                mainHandler.removeCallbacks(scannerSuggestDebounceRunnable);
-                if (scannerQuery.isEmpty()) {
-                    rvScannerSuggestions.setVisibility(View.GONE);
-                } else {
-                    mainHandler.postDelayed(scannerSuggestDebounceRunnable, 140L);
-                }
-            }
-        });
-        etScannerInput.setOnEditorActionListener((v, actionId, event) -> {
             boolean isSubmit = actionId == EditorInfo.IME_ACTION_SEARCH
                     || actionId == EditorInfo.IME_ACTION_DONE
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                             && event.getAction() == KeyEvent.ACTION_DOWN);
-            if (isSubmit && !scannerQuery.isEmpty()) {
-                String code = scannerQuery;
-                tryBarcodeScan(code, false, (msg, added) -> {
-                    showScannerFeedback(msg);
+            if (isSubmit && !currentSearchQuery.isEmpty()) {
+                String query = currentSearchQuery;
+                boolean looksLikeBarcode = looksLikeBarcodeInput(query) && productAdapter.getItemCount() == 0;
+                tryBarcodeScan(query, !looksLikeBarcode, (msg, added) -> {
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
                     if (added) {
-                        etScannerInput.setText("");
-                        rvScannerSuggestions.setVisibility(View.GONE);
+                        etSearch.setText("");
                     }
                 });
                 return true;
@@ -365,24 +288,18 @@ public class KasirFragment extends Fragment {
         });
 
         view.findViewById(R.id.btnKasirBarcodeQuick).setOnClickListener(v -> showBarcodeScannerDialog());
-        view.findViewById(R.id.btnKasirScannerCamera).setOnClickListener(v -> showBarcodeScannerDialog());
-        view.findViewById(R.id.btnScannerEmptyOpenCamera).setOnClickListener(v -> showBarcodeScannerDialog());
-        btnScannerEditQty.setOnClickListener(v -> openScannerEditQtyDialog());
-        btnScannerRemoveItem.setOnClickListener(v -> removeSelectedScannerItem());
 
         View tabletPane = view.findViewById(R.id.tabletCartPane);
         if (tabletPane != null) {
-            tabletCartHolder = new CartPanelHolder(tabletPane, null, false, defaultCheckoutMethod);
+            tabletCartHolder = new CartPanelHolder(tabletPane, null, defaultCheckoutMethod);
         } else {
             stickyCartBar = view.findViewById(R.id.stickyCartBar);
             tvStickyCartCount = view.findViewById(R.id.tvStickyCartCount);
             tvStickyCartTotal = view.findViewById(R.id.tvStickyCartTotal);
             btnOpenCartSheet = view.findViewById(R.id.btnOpenCartSheet);
-            View btnReview = view.findViewById(R.id.btnOpenCartReview);
-            View btnPayContainer = view.findViewById(R.id.btnOpenCartSheetContainer);
-            if (btnReview != null) btnReview.setOnClickListener(v -> openPhoneCartBottomSheet(false));
-            if (btnPayContainer != null) btnPayContainer.setOnClickListener(v -> openPhoneCartBottomSheet(true));
-            else if (btnOpenCartSheet != null) btnOpenCartSheet.setOnClickListener(v -> openPhoneCartBottomSheet(true));
+            if (stickyCartBar != null) {
+                stickyCartBar.setOnClickListener(v -> openPhoneCartBottomSheet());
+            }
         }
 
         renderKasirModeToggle();
@@ -409,7 +326,16 @@ public class KasirFragment extends Fragment {
         outState.putString(STATE_CATEGORY, selectedCategory);
         outState.putString(STATE_METHOD, defaultCheckoutMethod);
         outState.putString(STATE_VIEW_MODE, viewMode.name());
-        outState.putString(STATE_SCANNER_SELECTED_KEY, selectedScannerKey);
+    }
+
+    private static boolean looksLikeBarcodeInput(@NonNull String raw) {
+        if (raw.length() < 4 || raw.contains(" ")) return false;
+        if (!raw.matches("[0-9A-Za-z\\-_]+")) return false;
+        int digits = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            if (Character.isDigit(raw.charAt(i))) digits++;
+        }
+        return digits >= 4;
     }
 
     @NonNull
@@ -432,7 +358,6 @@ public class KasirFragment extends Fragment {
     @NonNull
     private static CatalogViewMode parseViewMode(@Nullable String raw) {
         if (CatalogViewMode.GRID.name().equals(raw)) return CatalogViewMode.GRID;
-        if (CatalogViewMode.SCANNER.name().equals(raw)) return CatalogViewMode.SCANNER;
         return CatalogViewMode.LIST;
     }
 
@@ -442,29 +367,12 @@ public class KasirFragment extends Fragment {
         saveViewModePreference(next);
         applyCatalogViewModeUi();
         renderCartState(viewModel.getCartValue());
-        if (next != CatalogViewMode.SCANNER) {
-            loadProducts();
-        }
     }
 
     private void applyCatalogViewModeUi() {
-        boolean isList = viewMode == CatalogViewMode.LIST;
         boolean isGrid = viewMode == CatalogViewMode.GRID;
-        boolean isScanner = viewMode == CatalogViewMode.SCANNER;
-
-        panelSearchRow.setVisibility(isScanner ? View.GONE : View.VISIBLE);
-        panelScannerBar.setVisibility(isScanner ? View.VISIBLE : View.GONE);
-        scrollCategories.setVisibility(isScanner ? View.INVISIBLE : View.VISIBLE);
-        rvProducts.setVisibility(isScanner ? View.GONE : View.VISIBLE);
-        panelScannerTable.setVisibility(isScanner ? View.VISIBLE : View.GONE);
-        if (isScanner) {
-            panelQuickRail.setVisibility(View.GONE);
-            panelEmpty.setVisibility(View.GONE);
-        }
-
-        styleModeButton(btnViewModeList, isList);
+        styleModeButton(btnViewModeList, !isGrid);
         styleModeButton(btnViewModeGrid, isGrid);
-        styleModeButton(btnViewModeScanner, isScanner);
 
         productAdapter.setGridMode(isGrid);
         if (isGrid) {
@@ -473,7 +381,6 @@ public class KasirFragment extends Fragment {
                 updateGridLayoutManagerForWidth(measuredW);
             } else {
                 int fallbackSpan = MainActivity.isTabletDevice(requireContext()) ? 3 : 2;
-                currentGridSpan = fallbackSpan;
                 rvProducts.setLayoutManager(new GridLayoutManager(requireContext(), fallbackSpan));
                 rvProducts.post(() -> {
                     if (isAdded() && viewMode == CatalogViewMode.GRID && rvProducts.getWidth() > 0) {
@@ -481,7 +388,7 @@ public class KasirFragment extends Fragment {
                     }
                 });
             }
-        } else if (isList) {
+        } else {
             rvProducts.setLayoutManager(new LinearLayoutManager(requireContext()));
         }
     }
@@ -501,12 +408,9 @@ public class KasirFragment extends Fragment {
         } else {
             span = (widthDp < 310f && fontScale > 1.08f) ? 1 : 2;
         }
-        float cardWidthDp = widthDp / span;
-        productAdapter.setCompactGridColumns(cardWidthDp < 168f);
 
         RecyclerView.LayoutManager lm = rvProducts.getLayoutManager();
         if (!(lm instanceof GridLayoutManager) || ((GridLayoutManager) lm).getSpanCount() != span) {
-            currentGridSpan = span;
             rvProducts.setLayoutManager(new GridLayoutManager(requireContext(), span));
         }
     }
@@ -514,43 +418,11 @@ public class KasirFragment extends Fragment {
     private void styleModeButton(@NonNull ImageButton btn, boolean active) {
         if (active) {
             btn.setBackgroundResource(R.drawable.bg_kasa_stepper_pill);
-            btn.setImageTintList(ColorStateList.valueOf(requireContext().getColor(R.color.kasa_accent)));
+            btn.setImageTintList(ColorStateList.valueOf(requireContext().getColor(R.color.dokan_primary_on_soft)));
         } else {
             btn.setBackgroundColor(android.graphics.Color.TRANSPARENT);
             btn.setImageTintList(ColorStateList.valueOf(requireContext().getColor(R.color.dokan_muted)));
         }
-    }
-
-    private void showScannerFeedback(@NonNull String message) {
-        if (tvScannerModeFeedback == null) return;
-        tvScannerModeFeedback.setText(message);
-        tvScannerModeFeedback.setVisibility(View.VISIBLE);
-        boolean isError = message.contains("tidak ditemukan") || message.contains("habis") || message.contains("tidak mencukupi");
-        tvScannerModeFeedback.setBackgroundResource(isError ? R.drawable.bg_badge_danger : R.drawable.bg_badge_primary_soft);
-        tvScannerModeFeedback.setTextColor(requireContext().getColor(
-                isError ? R.color.dokan_danger_on_bg : R.color.dokan_primary_on_soft));
-    }
-
-    private void loadScannerSuggestions() {
-        StoreEntity store = viewModel.getStoreValue();
-        if (store == null || scannerQuery.isEmpty() || viewMode != CatalogViewMode.SCANNER) return;
-        final long seq = scannerSearchSeq.incrementAndGet();
-        final String q = scannerQuery;
-        viewModel.runIo(() -> {
-            List<ProductWithUnits> matches = viewModel.getDatabase().productDao()
-                    .searchProductsWithUnitsFts(store.storeId, q, 6);
-            mainHandler.post(() -> {
-                if (!isAdded() || getView() == null || seq != scannerSearchSeq.get() || viewMode != CatalogViewMode.SCANNER) {
-                    return;
-                }
-                if (matches.isEmpty()) {
-                    rvScannerSuggestions.setVisibility(View.GONE);
-                } else {
-                    scannerSuggestionAdapter.submitList(matches);
-                    rvScannerSuggestions.setVisibility(View.VISIBLE);
-                }
-            });
-        });
     }
 
     private void setKasirQuickMode(@NonNull String paymentMethod) {
@@ -595,7 +467,7 @@ public class KasirFragment extends Fragment {
         final String query = currentSearchQuery;
         final String cat = selectedCategory;
         List<ProductWithUnits> cached = catalog;
-        if (progressLoading != null && productAdapter.getItemCount() == 0 && viewMode != CatalogViewMode.SCANNER) {
+        if (progressLoading != null && productAdapter.getItemCount() == 0) {
             progressLoading.setVisibility(View.VISIBLE);
         }
 
@@ -678,11 +550,7 @@ public class KasirFragment extends Fragment {
                     lastCategories = catList;
                     renderCategoryTabs(catList);
                 }
-                if (viewMode != CatalogViewMode.SCANNER) {
-                    renderQuickRail(CATEGORY_ALL.equals(finalCat) ? finalQuickTop : new ArrayList<>());
-                } else {
-                    panelQuickRail.setVisibility(View.GONE);
-                }
+                renderQuickRail(CATEGORY_ALL.equals(finalCat) ? finalQuickTop : new ArrayList<>());
 
                 catalog = allActive;
                 if (cached == null && viewModel.reconcileCartWithCatalog(allActive) > 0) {
@@ -693,7 +561,7 @@ public class KasirFragment extends Fragment {
                 productAdapter.submitList(filtered);
                 productAdapter.updateCartState(viewModel.getCartValue());
 
-                boolean isEmpty = filtered.isEmpty() && viewMode != CatalogViewMode.SCANNER;
+                boolean isEmpty = filtered.isEmpty();
                 panelEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
                 if (isEmpty) {
                     boolean isFiltered = !query.isEmpty() || !CATEGORY_ALL.equals(selectedCategory);
@@ -796,7 +664,7 @@ public class KasirFragment extends Fragment {
 
             MaterialCardView tile = new MaterialCardView(requireContext());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    (int) (144 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+                    (int) (148 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) lp.setMarginStart((int) (8 * d));
             tile.setLayoutParams(lp);
             tile.setMinimumHeight((int) (54 * d));
@@ -832,7 +700,13 @@ public class KasirFragment extends Fragment {
 
             TextView tvPrice = new TextView(requireContext());
             tvPrice.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            tvPrice.setText(CurrencyFormatter.formatRupiah(base.unitPrice));
+            if (pw.isBulkQuarterKg()) {
+                ProductUnitEntity kgUnit = pw.findUnitByConversion(4);
+                long kgPrice = kgUnit != null ? kgUnit.unitPrice : (pw.product.sellPrice * 4L);
+                tvPrice.setText(CurrencyFormatter.formatRupiah(kgPrice) + "/Kg");
+            } else {
+                tvPrice.setText(CurrencyFormatter.formatRupiah(base.unitPrice));
+            }
             tvPrice.setTextSize(12f);
             tvPrice.setFontFeatureSettings("tnum");
             tvPrice.setTypeface(null, Typeface.BOLD);
@@ -845,7 +719,7 @@ public class KasirFragment extends Fragment {
             tvPlus.setText("+");
             tvPlus.setTextSize(14f);
             tvPlus.setTypeface(null, Typeface.BOLD);
-            tvPlus.setTextColor(requireContext().getColor(R.color.kasa_accent));
+            tvPlus.setTextColor(requireContext().getColor(R.color.dokan_primary_on_soft));
 
             foot.addView(tvPrice);
             foot.addView(tvPlus);
@@ -853,111 +727,237 @@ public class KasirFragment extends Fragment {
             inner.addView(foot);
             tile.addView(inner);
 
-            tile.setOnClickListener(v -> addUnitToCart(pw.product, base));
+            tile.setOnClickListener(v -> {
+                if (pw.units.size() > 1) {
+                    showUnitPickerSheet(pw);
+                } else {
+                    addUnitToCart(pw.product, base);
+                }
+            });
             containerQuickRail.addView(tile);
         }
     }
 
-    /** Bottom sheet pemilihan satuan tambahan untuk produk yang memiliki > 2 satuan jual. */
-    private void showMoreUnitsBottomSheet(@NonNull ProductWithUnits item) {
+    /**
+     * Floating BottomSheet untuk memilih takaran curah (1/4 kg, 1/2 kg, 1 Kg)
+     * atau multi-satuan (Pcs, Pak, Dus) lengkap dengan stepper langsung (− / +).
+     */
+    private void showUnitPickerSheet(@NonNull ProductWithUnits item) {
         if (!isAdded()) return;
-        if (activeMoreUnitsSheet != null && activeMoreUnitsSheet.isShowing()) {
-            activeMoreUnitsSheet.dismiss();
+        if (activeUnitPickerSheet != null && activeUnitPickerSheet.isShowing()) {
+            activeUnitPickerSheet.dismiss();
         }
         Context ctx = requireContext();
         float d = getResources().getDisplayMetrics().density;
         BottomSheetDialog sheet = new BottomSheetDialog(ctx, R.style.Theme_Dokan_BottomSheetDialog);
-        activeMoreUnitsSheet = sheet;
-        sheet.setOnDismissListener(dialog -> {
-            if (activeMoreUnitsSheet == sheet) activeMoreUnitsSheet = null;
-        });
+        View content = LayoutInflater.from(ctx).inflate(R.layout.dialog_unit_picker, null, false);
+        sheet.setContentView(content);
 
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundResource(R.drawable.bg_dokan_bottom_sheet);
-        int pad = (int) (20 * d);
-        root.setPadding(pad, (int) (14 * d), pad, pad);
+        ImageView ivPhoto = content.findViewById(R.id.ivUnitPickerPhoto);
+        TextView tvTitle = content.findViewById(R.id.tvUnitPickerTitle);
+        TextView tvStock = content.findViewById(R.id.tvUnitPickerStock);
+        TextView tvPrompt = content.findViewById(R.id.tvUnitPickerPrompt);
+        LinearLayout containerRows = content.findViewById(R.id.containerUnitPickerRows);
+        TextView tvSummary = content.findViewById(R.id.tvUnitPickerSummary);
+        MaterialButton btnDone = content.findViewById(R.id.btnUnitPickerDone);
 
-        TextView title = new TextView(ctx);
-        title.setText(item.product.name);
-        title.setTextSize(17f);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(ctx.getColor(R.color.dokan_text));
-        root.addView(title);
+        final boolean isBulk = item.isBulkQuarterKg();
+        tvTitle.setText(item.product.name);
+        tvPrompt.setText(isBulk ? "Pilih takaran berat:" : "Pilih satuan jual:");
 
-        TextView sub = new TextView(ctx);
-        sub.setText("Pilih satuan jual · Stok " + item.product.stockQty + " "
-                + item.product.baseUnit.toLowerCase(Locale.ROOT));
-        sub.setTextSize(13f);
-        sub.setTextColor(ctx.getColor(R.color.dokan_muted));
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = (int) (4 * d);
-        subLp.bottomMargin = (int) (12 * d);
-        sub.setLayoutParams(subLp);
-        root.addView(sub);
-
-        CartState state = viewModel.getCartValue();
-        int usedBase = state.baseUnitsInCartForProduct(item.product.productId);
-        int availBase = Math.max(0, item.product.stockQty - usedBase);
-
-        for (ProductUnitEntity u : item.units) {
-            CartItem ci = state.findByKey(item.product.productId + "::" + u.unitId);
-            boolean canAdd = availBase >= u.conversionQty;
-
-            LinearLayout row = new LinearLayout(ctx);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight((int) (54 * d));
-            row.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
-            row.setBackgroundResource(ci != null
-                    ? R.drawable.bg_kasa_unit_selected
-                    : R.drawable.bg_kasa_unit_unselected);
-            row.setAlpha(canAdd ? 1f : 0.45f);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = (int) (8 * d);
-            row.setLayoutParams(rlp);
-
-            LinearLayout left = new LinearLayout(ctx);
-            left.setOrientation(LinearLayout.VERTICAL);
-            left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView tvUName = new TextView(ctx);
-            tvUName.setText(ci != null ? (ci.qty + " " + u.unitName) : u.unitName);
-            tvUName.setTextSize(14f);
-            tvUName.setTypeface(null, Typeface.BOLD);
-            tvUName.setTextColor(ctx.getColor(R.color.dokan_text));
-            left.addView(tvUName);
-
-            if (u.conversionQty > 1) {
-                TextView tvConv = new TextView(ctx);
-                tvConv.setText("Isi " + u.conversionQty + " " + item.product.baseUnit.toLowerCase(Locale.ROOT));
-                tvConv.setTextSize(12f);
-                tvConv.setTextColor(ctx.getColor(R.color.dokan_muted));
-                left.addView(tvConv);
-            }
-
-            TextView tvPrice = new TextView(ctx);
-            tvPrice.setText(CurrencyFormatter.formatRupiah(u.unitPrice));
-            tvPrice.setFontFeatureSettings("tnum");
-            tvPrice.setTextSize(14f);
-            tvPrice.setTypeface(null, Typeface.BOLD);
-            tvPrice.setTextColor(ctx.getColor(R.color.dokan_text));
-
-            row.addView(left);
-            row.addView(tvPrice);
-            if (canAdd) {
-                row.setOnClickListener(v -> {
-                    addUnitToCart(item.product, u);
-                    sheet.dismiss();
-                });
-            }
-            root.addView(row);
+        if (item.product.photoPath != null && !item.product.photoPath.trim().isEmpty()) {
+            ivPhoto.setVisibility(View.VISIBLE);
+            StoreMediaHelper.bindProductPhotoAsync(ivPhoto, item.product.photoPath, 160, loaded -> {
+                if (!loaded) ivPhoto.setVisibility(View.GONE);
+            });
+        } else {
+            ivPhoto.setVisibility(View.GONE);
         }
 
-        sheet.setContentView(root);
+        Typeface fontBold = ResourcesCompat.getFont(ctx, R.font.open_sans_bold);
+        Typeface fontSemi = ResourcesCompat.getFont(ctx, R.font.open_sans_semibold);
+
+        Runnable renderPickerRows = () -> {
+            if (!isAdded()) return;
+            CartState state = viewModel.getCartValue();
+            int usedBase = state.baseUnitsInCartForProduct(item.product.productId);
+            int availBase = Math.max(0, item.product.stockQty - usedBase);
+
+            String availText = isBulk
+                    ? UnitConverter.formatQuarterKgWeight(availBase)
+                    : (availBase + " " + item.product.baseUnit.toLowerCase(Locale.ROOT));
+            tvStock.setText("Stok tersedia: " + availText);
+
+            containerRows.removeAllViews();
+            int totalQtySelected = 0;
+            long totalLinePrice = 0L;
+
+            for (ProductUnitEntity u : item.units) {
+                CartItem ci = state.findByKey(item.product.productId + "::" + u.unitId);
+                if (ci != null) {
+                    totalQtySelected += ci.qty;
+                    totalLinePrice += ci.getLineSubtotal();
+                }
+                boolean canAdd = availBase >= u.conversionQty;
+                boolean selected = ci != null && ci.qty > 0;
+
+                LinearLayout row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight((int) (62 * d));
+                row.setPadding((int) (14 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+                row.setBackgroundResource(selected
+                        ? R.drawable.bg_kasa_unit_selected
+                        : R.drawable.bg_kasa_unit_unselected);
+                row.setAlpha((canAdd || selected) ? 1f : 0.45f);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = (int) (8 * d);
+                row.setLayoutParams(rlp);
+
+                LinearLayout left = new LinearLayout(ctx);
+                left.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                leftLp.setMarginEnd((int) (10 * d));
+                left.setLayoutParams(leftLp);
+
+                String displayUnitName = (isBulk && u.conversionQty == 4
+                        && "Kg".equalsIgnoreCase(u.unitName.trim()))
+                        ? "1 Kg"
+                        : u.unitName;
+
+                TextView tvUnitName = new TextView(ctx);
+                tvUnitName.setText(displayUnitName);
+                tvUnitName.setTextSize(15f);
+                tvUnitName.setTypeface(fontBold != null ? fontBold : Typeface.DEFAULT_BOLD);
+                tvUnitName.setTextColor(ctx.getColor(R.color.dokan_text));
+                left.addView(tvUnitName);
+
+                StringBuilder priceSub = new StringBuilder(CurrencyFormatter.formatRupiah(u.unitPrice));
+                if (!isBulk && u.conversionQty > 1) {
+                    priceSub.append(" · Isi ")
+                            .append(u.conversionQty)
+                            .append(' ')
+                            .append(item.product.baseUnit.toLowerCase(Locale.ROOT));
+                }
+                TextView tvUnitPrice = new TextView(ctx);
+                tvUnitPrice.setText(priceSub.toString());
+                tvUnitPrice.setTextSize(13f);
+                tvUnitPrice.setFontFeatureSettings("tnum");
+                tvUnitPrice.setTypeface(fontSemi != null ? fontSemi : Typeface.DEFAULT);
+                tvUnitPrice.setTextColor(ctx.getColor(selected ? R.color.dokan_primary_on_soft : R.color.dokan_muted));
+                LinearLayout.LayoutParams priceLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                priceLp.topMargin = (int) (2 * d);
+                tvUnitPrice.setLayoutParams(priceLp);
+                left.addView(tvUnitPrice);
+
+                row.addView(left);
+
+                if (selected) {
+                    LinearLayout stepper = new LinearLayout(ctx);
+                    stepper.setOrientation(LinearLayout.HORIZONTAL);
+                    stepper.setGravity(Gravity.CENTER_VERTICAL);
+                    stepper.setBackgroundResource(R.drawable.bg_kasa_stepper_pill);
+                    stepper.setLayoutParams(new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, (int) (44 * d)));
+
+                    final String cartKey = ci.getKey();
+                    TextView tvMinus = new TextView(ctx);
+                    tvMinus.setLayoutParams(new LinearLayout.LayoutParams((int) (40 * d), (int) (44 * d)));
+                    tvMinus.setGravity(Gravity.CENTER);
+                    tvMinus.setText("−");
+                    tvMinus.setTextSize(18f);
+                    tvMinus.setTypeface(fontBold != null ? fontBold : Typeface.DEFAULT_BOLD);
+                    tvMinus.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
+                    tvMinus.setContentDescription("Kurangi " + displayUnitName);
+                    tvMinus.setOnClickListener(v -> {
+                        CartItem live = viewModel.getCartValue().findByKey(cartKey);
+                        if (live != null) {
+                            CartMutationResult res = viewModel.updateCartQty(cartKey, live.qty - 1);
+                            if (!res.success && res.errorMessage != null) {
+                                Toast.makeText(ctx, res.errorMessage, Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    });
+
+                    TextView tvQty = new TextView(ctx);
+                    tvQty.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
+                    tvQty.setGravity(Gravity.CENTER);
+                    tvQty.setText(String.valueOf(ci.qty));
+                    tvQty.setTextSize(14f);
+                    tvQty.setFontFeatureSettings("tnum");
+                    tvQty.setTypeface(fontBold != null ? fontBold : Typeface.DEFAULT_BOLD);
+                    tvQty.setTextColor(ctx.getColor(R.color.dokan_text));
+
+                    TextView tvPlus = new TextView(ctx);
+                    tvPlus.setLayoutParams(new LinearLayout.LayoutParams((int) (40 * d), (int) (44 * d)));
+                    tvPlus.setGravity(Gravity.CENTER);
+                    tvPlus.setText("+");
+                    tvPlus.setTextSize(18f);
+                    tvPlus.setTypeface(fontBold != null ? fontBold : Typeface.DEFAULT_BOLD);
+                    tvPlus.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
+                    tvPlus.setContentDescription("Tambah " + displayUnitName);
+                    tvPlus.setEnabled(canAdd);
+                    tvPlus.setAlpha(canAdd ? 1f : 0.35f);
+                    tvPlus.setOnClickListener(v -> addUnitToCart(item.product, u));
+
+                    stepper.addView(tvMinus);
+                    stepper.addView(tvQty);
+                    stepper.addView(tvPlus);
+                    row.addView(stepper);
+                    row.setOnClickListener(canAdd ? (v -> addUnitToCart(item.product, u)) : null);
+                } else {
+                    TextView tvAdd = new TextView(ctx);
+                    tvAdd.setLayoutParams(new LinearLayout.LayoutParams((int) (44 * d), (int) (44 * d)));
+                    tvAdd.setGravity(Gravity.CENTER);
+                    tvAdd.setBackgroundResource(R.drawable.bg_kasa_stepper_pill);
+                    tvAdd.setText("+");
+                    tvAdd.setTextSize(18f);
+                    tvAdd.setTypeface(fontBold != null ? fontBold : Typeface.DEFAULT_BOLD);
+                    tvAdd.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
+                    tvAdd.setContentDescription("Tambah " + displayUnitName);
+                    tvAdd.setEnabled(canAdd);
+                    tvAdd.setAlpha(canAdd ? 1f : 0.35f);
+                    row.addView(tvAdd);
+                    if (canAdd) {
+                        View.OnClickListener addClick = v -> addUnitToCart(item.product, u);
+                        row.setOnClickListener(addClick);
+                        tvAdd.setOnClickListener(addClick);
+                    }
+                }
+
+                containerRows.addView(row);
+            }
+
+            if (totalQtySelected > 0) {
+                tvSummary.setText("Dipilih: " + totalQtySelected + " item · "
+                        + CurrencyFormatter.formatRupiah(totalLinePrice));
+                tvSummary.setTextColor(ctx.getColor(R.color.dokan_text));
+            } else {
+                tvSummary.setText(isBulk
+                        ? "Ketuk takaran untuk menambah"
+                        : "Ketuk satuan untuk menambah");
+                tvSummary.setTextColor(ctx.getColor(R.color.dokan_muted));
+            }
+        };
+
+        activeUnitPickerSheet = sheet;
+        activeUnitPickerRefresher = renderPickerRows;
+        sheet.setOnDismissListener(dialog -> {
+            if (activeUnitPickerSheet == sheet) {
+                activeUnitPickerSheet = null;
+                activeUnitPickerRefresher = null;
+            }
+        });
+        btnDone.setOnClickListener(v -> sheet.dismiss());
+
+        renderPickerRows.run();
         sheet.show();
+        BottomSheetBehavior<?> behavior = sheet.getBehavior();
+        behavior.setSkipCollapsed(true);
+        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 
     /** Pemicu scan barcode dari header. */
@@ -978,8 +978,9 @@ public class KasirFragment extends Fragment {
                     return;
                 }
                 scanner.dismiss();
-                if (tabletCartHolder == null) openPhoneCartBottomSheet(true);
-                else tabletCartHolder.setStage(true);
+                if (tabletCartHolder == null) {
+                    openPhoneCartBottomSheet();
+                }
             });
         });
     }
@@ -1013,8 +1014,6 @@ public class KasirFragment extends Fragment {
                 if (pw == null || pw.getBaseUnitEntry() == null) {
                     if (!silentIfNotFound) {
                         scanner.dismiss();
-                        if (etScannerInput != null) etScannerInput.setText("");
-                        if (rvScannerSuggestions != null) rvScannerSuggestions.setVisibility(View.GONE);
                         openQuickAddProductForBarcode(rawBarcode);
                     }
                     return;
@@ -1026,9 +1025,6 @@ public class KasirFragment extends Fragment {
                     return;
                 }
                 CartMutationResult res = viewModel.addToCart(pw.product, pw.getBaseUnitEntry(), 1);
-                if (res.success && res.item != null) {
-                    selectedScannerKey = res.item.getKey();
-                }
                 String msg = res.success
                         ? "Masuk keranjang: +1 " + pw.product.name + " (" + pw.getBaseUnitEntry().unitName + ")"
                         : (res.errorMessage != null ? res.errorMessage : "Gagal menambahkan barang.");
@@ -1052,21 +1048,26 @@ public class KasirFragment extends Fragment {
                 photoPickerBridge,
                 scannedBarcode,
                 (saved, addMore) -> {
-                    ProductUnitEntity base = saved.getBaseUnitEntry();
-                    if (base != null) {
-                        CartMutationResult res = viewModel.addToCart(saved.product, base, 1);
-                        if (res.success && res.item != null) {
-                            selectedScannerKey = res.item.getKey();
-                            showScannerFeedback("Tersimpan & masuk keranjang: +1 " + saved.product.name);
-                            Toast.makeText(requireContext(),
-                                    "\"" + saved.product.name + "\" tersimpan dan masuk ke keranjang.",
-                                    Toast.LENGTH_SHORT).show();
-                        } else if (res.errorMessage != null) {
-                            Toast.makeText(requireContext(), res.errorMessage, Toast.LENGTH_LONG).show();
-                        }
-                    } else {
+                    if (saved.units.size() > 1) {
                         Toast.makeText(requireContext(),
-                                "\"" + saved.product.name + "\" berhasil disimpan.", Toast.LENGTH_SHORT).show();
+                                "\"" + saved.product.name + "\" tersimpan. Pilih takaran untuk masuk keranjang.",
+                                Toast.LENGTH_SHORT).show();
+                        showUnitPickerSheet(saved);
+                    } else {
+                        ProductUnitEntity base = saved.getBaseUnitEntry();
+                        if (base != null) {
+                            CartMutationResult res = viewModel.addToCart(saved.product, base, 1);
+                            if (res.success) {
+                                Toast.makeText(requireContext(),
+                                        "\"" + saved.product.name + "\" tersimpan dan masuk ke keranjang.",
+                                        Toast.LENGTH_SHORT).show();
+                            } else if (res.errorMessage != null) {
+                                Toast.makeText(requireContext(), res.errorMessage, Toast.LENGTH_LONG).show();
+                            }
+                        } else {
+                            Toast.makeText(requireContext(),
+                                    "\"" + saved.product.name + "\" berhasil disimpan.", Toast.LENGTH_SHORT).show();
+                        }
                     }
                 },
                 () -> {
@@ -1077,104 +1078,30 @@ public class KasirFragment extends Fragment {
 
     private void addUnitToCart(@NonNull ProductEntity product, @NonNull ProductUnitEntity unit) {
         CartMutationResult res = viewModel.addToCart(product, unit, 1);
-        if (res.success && res.item != null) {
-            selectedScannerKey = res.item.getKey();
-        } else if (!res.success && res.errorMessage != null) {
+        if (!res.success && res.errorMessage != null) {
             Toast.makeText(requireContext(), res.errorMessage, Toast.LENGTH_SHORT).show();
         }
     }
 
-    @Nullable
-    private CartItem resolveSelectedScannerItem(@NonNull CartState state) {
-        if (state.isEmpty()) return null;
-        if (selectedScannerKey != null) {
-            CartItem found = state.findByKey(selectedScannerKey);
-            if (found != null) return found;
-        }
-        return state.items.get(state.items.size() - 1);
-    }
-
-    private void renderScannerTable(@NonNull CartState state) {
-        if (scannerCartAdapter == null) return;
-        CartItem active = resolveSelectedScannerItem(state);
-        selectedScannerKey = active != null ? active.getKey() : null;
-        scannerCartAdapter.submitList(state.items, selectedScannerKey);
-        boolean empty = state.isEmpty();
-        if (panelScannerEmpty != null) panelScannerEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
-        if (btnScannerEditQty != null) btnScannerEditQty.setEnabled(!empty);
-        if (btnScannerRemoveItem != null) btnScannerRemoveItem.setEnabled(!empty);
-        if (!empty && selectedScannerKey != null) {
-            for (int i = 0; i < state.items.size(); i++) {
-                if (selectedScannerKey.equals(state.items.get(i).getKey())) {
-                    rvScannerCartTable.scrollToPosition(i);
-                    break;
-                }
-            }
-        }
-    }
-
-    private void openScannerEditQtyDialog() {
-        CartState state = viewModel.getCartValue();
-        CartItem target = resolveSelectedScannerItem(state);
-        if (target == null || !isAdded()) return;
-        if (activeQtyDialog != null && activeQtyDialog.isShowing()) {
-            activeQtyDialog.dismiss();
-        }
-
-        Context ctx = requireContext();
-        float d = getResources().getDisplayMetrics().density;
-        EditText etQty = new EditText(ctx);
-        etQty.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etQty.setText(String.valueOf(target.qty));
-        etQty.setSelection(etQty.getText().length());
-        etQty.setHint("Jumlah (" + target.unit.unitName + ")");
-        etQty.setFontFeatureSettings("tnum");
-        int pad = (int) (16 * d);
-        etQty.setPadding(pad, pad, pad, pad);
-
-        activeQtyDialog = new MaterialAlertDialogBuilder(ctx)
-                .setTitle("Ubah jumlah: " + target.product.name)
-                .setMessage("Satuan: " + target.unit.unitName
-                        + " · Harga: " + CurrencyFormatter.formatRupiah(target.unit.unitPrice)
-                        + "\nMasukkan 0 untuk menghapus baris.")
-                .setView(etQty)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_save, (dialog, which) -> {
-                    String raw = etQty.getText() != null ? etQty.getText().toString().trim() : "";
-                    Long parsed = CurrencyFormatter.parseRupiah(raw);
-                    int nextQty = parsed == null ? target.qty : (int) Math.min(Integer.MAX_VALUE, Math.max(0L, parsed));
-                    CartMutationResult res = viewModel.updateCartQty(target.getKey(), nextQty);
-                    if (!res.success && res.errorMessage != null) {
-                        Toast.makeText(ctx, res.errorMessage, Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .show();
-    }
-
-    private void removeSelectedScannerItem() {
-        CartItem target = resolveSelectedScannerItem(viewModel.getCartValue());
-        if (target == null) return;
-        viewModel.removeCartItem(target.getKey());
-        showScannerFeedback("Dihapus: " + target.product.name);
-    }
-
-    private void openPhoneCartBottomSheet(boolean startOnPayStage) {
+    private void openPhoneCartBottomSheet() {
         if (!isAdded()) return;
         if (activeCartSheet != null && activeCartSheet.isShowing()) {
-            if (sheetCartHolder != null) sheetCartHolder.setStage(startOnPayStage);
             return;
         }
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext(), R.style.Theme_Dokan_BottomSheetDialog);
         View content = LayoutInflater.from(requireContext()).inflate(R.layout.view_cart_panel, null, false);
         dialog.setContentView(content);
         activeCartSheet = dialog;
-        sheetCartHolder = new CartPanelHolder(content, dialog::dismiss, startOnPayStage, defaultCheckoutMethod);
+        sheetCartHolder = new CartPanelHolder(content, dialog::dismiss, defaultCheckoutMethod);
         sheetCartHolder.render(viewModel.getCartValue());
         dialog.setOnDismissListener(d -> {
             sheetCartHolder = null;
             activeCartSheet = null;
         });
         dialog.show();
+        BottomSheetBehavior<?> behavior = dialog.getBehavior();
+        behavior.setSkipCollapsed(true);
+        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 
     @NonNull
@@ -1190,7 +1117,11 @@ public class KasirFragment extends Fragment {
     private void renderCartState(@Nullable CartState state) {
         if (state == null) return;
         productAdapter.updateCartState(state);
-        renderScannerTable(state);
+
+        if (activeUnitPickerSheet != null && activeUnitPickerSheet.isShowing()
+                && activeUnitPickerRefresher != null) {
+            activeUnitPickerRefresher.run();
+        }
 
         if (stickyCartBar != null && tvStickyCartCount != null && tvStickyCartTotal != null) {
             boolean showBar = !state.isEmpty();
@@ -1206,6 +1137,19 @@ public class KasirFragment extends Fragment {
                 sheetCartHolder.render(state);
             }
         }
+    }
+
+    private void confirmClearCart() {
+        if (!isAdded()) return;
+        if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) {
+            activeConfirmDialog.dismiss();
+        }
+        activeConfirmDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Kosongkan keranjang?")
+                .setMessage("Hapus seluruh barang yang ada di keranjang saat ini?")
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton("Kosongkan", (d, w) -> viewModel.clearCart())
+                .show();
     }
 
     /** Memo & Receipt Bottom Sheet KASA dengan toggle Nota WhatsApp | Struk Thermal. */
@@ -1339,23 +1283,22 @@ public class KasirFragment extends Fragment {
     @Override
     public void onDestroyView() {
         loadProductsSeq.incrementAndGet();
-        scannerSearchSeq.incrementAndGet();
         catalog = null;
         super.onDestroyView();
         mainHandler.removeCallbacks(searchDebounceRunnable);
-        mainHandler.removeCallbacks(scannerSuggestDebounceRunnable);
         if (activeCartSheet != null && activeCartSheet.isShowing()) activeCartSheet.dismiss();
-        if (activeMoreUnitsSheet != null && activeMoreUnitsSheet.isShowing()) activeMoreUnitsSheet.dismiss();
+        if (activeUnitPickerSheet != null && activeUnitPickerSheet.isShowing()) activeUnitPickerSheet.dismiss();
         if (activeReceiptSheet != null && activeReceiptSheet.isShowing()) activeReceiptSheet.dismiss();
-        if (activeQtyDialog != null && activeQtyDialog.isShowing()) activeQtyDialog.dismiss();
+        if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) activeConfirmDialog.dismiss();
         if (activeQuickAddDialog != null && activeQuickAddDialog.isShowing()) activeQuickAddDialog.dismiss();
         scanner.dismiss();
         tabletCartHolder = null;
         sheetCartHolder = null;
         activeCartSheet = null;
-        activeMoreUnitsSheet = null;
+        activeUnitPickerSheet = null;
+        activeUnitPickerRefresher = null;
         activeReceiptSheet = null;
-        activeQtyDialog = null;
+        activeConfirmDialog = null;
         activeQuickAddDialog = null;
         pendingPhotoPickCallback = null;
     }
@@ -1384,116 +1327,15 @@ public class KasirFragment extends Fragment {
         return picks;
     }
 
-    /** Adapter saran pencarian cepat saat mengetik nama barang di Mode Pemindai. */
-    private static final class ScannerSuggestionAdapter extends RecyclerView.Adapter<ScannerSuggestionAdapter.VH> {
-        interface Listener {
-            void onPick(@NonNull ProductWithUnits product);
-        }
-
-        private final List<ProductWithUnits> items = new ArrayList<>();
-        private final Listener listener;
-
-        ScannerSuggestionAdapter(@NonNull Listener listener) {
-            this.listener = listener;
-        }
-
-        void submitList(@NonNull List<ProductWithUnits> next) {
-            items.clear();
-            items.addAll(next);
-            notifyDataSetChanged();
-        }
-
-        @NonNull
-        @Override
-        public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            Context ctx = parent.getContext();
-            float d = ctx.getResources().getDisplayMetrics().density;
-            LinearLayout row = new LinearLayout(ctx);
-            row.setLayoutParams(new RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight((int) (48 * d));
-            int padH = (int) (12 * d);
-            int padV = (int) (8 * d);
-            row.setPadding(padH, padV, padH, padV);
-
-            LinearLayout col = new LinearLayout(ctx);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView tvName = new TextView(ctx);
-            tvName.setTextSize(14f);
-            tvName.setTypeface(null, Typeface.BOLD);
-            tvName.setTextColor(ctx.getColor(R.color.dokan_text));
-            tvName.setMaxLines(1);
-            tvName.setEllipsize(TextUtils.TruncateAt.END);
-            TextView tvMeta = new TextView(ctx);
-            tvMeta.setTextSize(12f);
-            tvMeta.setTextColor(ctx.getColor(R.color.dokan_muted));
-            tvMeta.setMaxLines(1);
-            col.addView(tvName);
-            col.addView(tvMeta);
-
-            TextView tvPrice = new TextView(ctx);
-            tvPrice.setTextSize(13f);
-            tvPrice.setFontFeatureSettings("tnum");
-            tvPrice.setTypeface(null, Typeface.BOLD);
-            tvPrice.setTextColor(ctx.getColor(R.color.dokan_primary));
-
-            row.addView(col);
-            row.addView(tvPrice);
-            return new VH(row, tvName, tvMeta, tvPrice);
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull VH holder, int position) {
-            ProductWithUnits pw = items.get(position);
-            holder.tvName.setText(pw.product.name);
-            String code = pw.product.barcode != null && !pw.product.barcode.isEmpty()
-                    ? pw.product.barcode + " · "
-                    : "";
-            holder.tvMeta.setText(code + "Stok " + pw.product.stockQty + " "
-                    + pw.product.baseUnit.toLowerCase(Locale.ROOT));
-            holder.tvPrice.setText(CurrencyFormatter.formatRupiah(pw.product.sellPrice));
-            holder.itemView.setEnabled(pw.product.stockQty > 0);
-            holder.itemView.setAlpha(pw.product.stockQty > 0 ? 1f : 0.45f);
-            holder.itemView.setOnClickListener(v -> listener.onPick(pw));
-        }
-
-        @Override
-        public int getItemCount() {
-            return items.size();
-        }
-
-        static final class VH extends RecyclerView.ViewHolder {
-            final TextView tvName;
-            final TextView tvMeta;
-            final TextView tvPrice;
-
-            VH(@NonNull View itemView, @NonNull TextView tvName, @NonNull TextView tvMeta, @NonNull TextView tvPrice) {
-                super(itemView);
-                this.tvName = tvName;
-                this.tvMeta = tvMeta;
-                this.tvPrice = tvPrice;
-            }
-        }
-    }
-
-    /** Pengikat panel Cart & Checkout Bottom Sheet (Ponsel) & Panel Live (Tablet). */
+    /** Pengikat panel Checkout 1-Langkah (Bottom Sheet Ponsel & Panel Live Tablet). */
     private final class CartPanelHolder {
         private final TextView tvHeaderTitle;
         @Nullable private final TextView tvHeaderSubtitle;
         private final TextView tvEmptyState;
-        private final View panelStageTabs;
-        private final MaterialButton btnStageReview;
-        private final MaterialButton btnStagePay;
-        private final View panelStageReview;
-        private final View panelStagePay;
+        private final View panelCartContent;
+        private final View panelStickyFooter;
         private final RecyclerView rvItems;
         private final TextInputEditText etOrderDiscount;
-
-        private final TextView tvPayStageItemCount;
-        private final TextView tvPayStageTotal;
 
         private final MaterialCardView cardPayTunai;
         private final MaterialCardView cardPayTransfer;
@@ -1524,18 +1366,16 @@ public class KasirFragment extends Fragment {
         private final CartItemAdapter adapter;
         @Nullable private final Runnable onSuccessDismiss;
 
-        private boolean onPayStage;
         private long lastSmartCashTotal = -1L;
+        private long lastAutoPaidTotal = -1L;
         private String selectedMethod = PosConstants.PaymentMethod.TUNAI;
         private boolean updatingProgrammatically = false;
 
         CartPanelHolder(
                 @NonNull View root,
                 @Nullable Runnable onSuccessDismiss,
-                boolean startOnPayStage,
                 @NonNull String initialMethod) {
             this.onSuccessDismiss = onSuccessDismiss;
-            this.onPayStage = startOnPayStage;
             View dragHandle = root.findViewById(R.id.cartDragHandle);
             if (dragHandle != null && onSuccessDismiss == null) {
                 dragHandle.setVisibility(View.GONE);
@@ -1543,17 +1383,11 @@ public class KasirFragment extends Fragment {
             tvHeaderTitle = root.findViewById(R.id.tvCartHeaderTitle);
             tvHeaderSubtitle = root.findViewById(R.id.tvCartHeaderSubtitle);
             tvEmptyState = root.findViewById(R.id.tvCartEmptyState);
-            panelStageTabs = root.findViewById(R.id.panelCartStageTabs);
-            btnStageReview = root.findViewById(R.id.btnCartStageReview);
-            btnStagePay = root.findViewById(R.id.btnCartStagePay);
-            panelStageReview = root.findViewById(R.id.panelCartStageReview);
-            panelStagePay = root.findViewById(R.id.cartCheckoutSection);
+            panelCartContent = root.findViewById(R.id.panelCartContent);
+            panelStickyFooter = root.findViewById(R.id.panelCartStickyFooter);
 
             rvItems = root.findViewById(R.id.rvCartItems);
             etOrderDiscount = root.findViewById(R.id.etOrderDiscount);
-
-            tvPayStageItemCount = root.findViewById(R.id.tvPayStageItemCount);
-            tvPayStageTotal = root.findViewById(R.id.tvPayStageTotal);
 
             cardPayTunai = root.findViewById(R.id.cardPayTunai);
             cardPayTransfer = root.findViewById(R.id.cardPayTransfer);
@@ -1608,11 +1442,7 @@ public class KasirFragment extends Fragment {
             rvItems.setLayoutManager(new LinearLayoutManager(requireContext()));
             rvItems.setAdapter(adapter);
 
-            btnClear.setOnClickListener(v -> viewModel.clearCart());
-            btnStageReview.setOnClickListener(v -> setStage(false));
-            btnStagePay.setOnClickListener(v -> setStage(true));
-            root.findViewById(R.id.btnCartGotoPay).setOnClickListener(v -> setStage(true));
-            root.findViewById(R.id.btnBackToReview).setOnClickListener(v -> setStage(false));
+            btnClear.setOnClickListener(v -> confirmClearCart());
 
             cardPayTunai.setOnClickListener(v -> selectMethod(PosConstants.PaymentMethod.TUNAI));
             cardPayTransfer.setOnClickListener(v -> selectMethod(PosConstants.PaymentMethod.TRANSFER));
@@ -1623,13 +1453,14 @@ public class KasirFragment extends Fragment {
                 @Override
                 public void afterTextChanged(Editable s) {
                     if (updatingProgrammatically) return;
-                    Long val = CurrencyFormatter.parseRupiah(s != null ? s.toString() : "0");
+                    String raw = s != null ? s.toString().trim() : "";
+                    Long val = raw.isEmpty() ? 0L : CurrencyFormatter.parseRupiah(raw);
                     long disc = val == null ? 0L : Math.max(0L, val);
                     long subtotal = viewModel.getCartValue().getSubtotal();
                     if (disc > subtotal) {
                         disc = subtotal;
                         updatingProgrammatically = true;
-                        String clampedText = String.valueOf(disc);
+                        String clampedText = disc > 0L ? String.valueOf(disc) : "";
                         etOrderDiscount.setText(clampedText);
                         etOrderDiscount.setSelection(clampedText.length());
                         updatingProgrammatically = false;
@@ -1647,29 +1478,13 @@ public class KasirFragment extends Fragment {
             etPaidAmount.addTextChangedListener(new SimpleWatcher() {
                 @Override
                 public void afterTextChanged(Editable s) {
+                    if (updatingProgrammatically) return;
                     updateChangePreview(viewModel.getCartValue());
                 }
             });
 
             btnCheckout.setOnClickListener(v -> submitCheckout());
             selectMethod(initialMethod);
-            if (startOnPayStage) {
-                CartState s = viewModel.getCartValue();
-                etPaidAmount.setText(String.valueOf(s.getTotalAmount()));
-            }
-        }
-
-        void setStage(boolean payStage) {
-            this.onPayStage = payStage;
-            if (payStage) {
-                CartState s = viewModel.getCartValue();
-                Long cur = CurrencyFormatter.parseRupiah(
-                        etPaidAmount.getText() != null ? etPaidAmount.getText().toString() : "");
-                if (cur == null || cur < s.getTotalAmount()) {
-                    etPaidAmount.setText(String.valueOf(s.getTotalAmount()));
-                }
-            }
-            render(viewModel.getCartValue());
         }
 
         void selectMethod(@NonNull String method) {
@@ -1686,7 +1501,18 @@ public class KasirFragment extends Fragment {
             if (PosConstants.PaymentMethod.QRIS.equals(method)) {
                 bindQrisStaticImage();
             }
-            updateChangePreview(viewModel.getCartValue());
+            CartState state = viewModel.getCartValue();
+            updateCheckoutCtaText(state.getTotalAmount());
+            updateChangePreview(state);
+        }
+
+        private void updateCheckoutCtaText(long total) {
+            String formatted = CurrencyFormatter.formatRupiah(total);
+            if (PosConstants.PaymentMethod.KASBON.equals(selectedMethod)) {
+                btnCheckout.setText("Catat Kasbon · " + formatted);
+            } else {
+                btnCheckout.setText("Bayar · " + formatted);
+            }
         }
 
         private void bindQrisStaticImage() {
@@ -1765,7 +1591,10 @@ public class KasirFragment extends Fragment {
                 chip.setTextColor(requireContext().getColor(R.color.dokan_text));
                 chip.setTextSize(12f);
                 chip.setFontFeatureSettings("tnum");
-                chip.setOnClickListener(v -> etPaidAmount.setText(String.valueOf(amt)));
+                chip.setOnClickListener(v -> {
+                    etPaidAmount.setText(String.valueOf(amt));
+                    etPaidAmount.setSelection(etPaidAmount.getText() != null ? etPaidAmount.getText().length() : 0);
+                });
                 chipGroupSmartCash.addView(chip);
             }
         }
@@ -1773,9 +1602,8 @@ public class KasirFragment extends Fragment {
         void render(@NonNull CartState state) {
             adapter.submitList(state.items);
             boolean empty = state.isEmpty();
-            if (empty) onPayStage = false;
 
-            tvHeaderTitle.setText("Keranjang");
+            tvHeaderTitle.setText("Keranjang & Bayar");
             if (tvHeaderSubtitle != null) {
                 if (empty) {
                     tvHeaderSubtitle.setVisibility(View.GONE);
@@ -1785,46 +1613,39 @@ public class KasirFragment extends Fragment {
                 }
             }
             tvEmptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
-            panelStageTabs.setVisibility(empty ? View.GONE : View.VISIBLE);
-            panelStageReview.setVisibility(!empty && !onPayStage ? View.VISIBLE : View.GONE);
-            panelStagePay.setVisibility(!empty && onPayStage ? View.VISIBLE : View.GONE);
+            panelCartContent.setVisibility(empty ? View.GONE : View.VISIBLE);
+            panelStickyFooter.setVisibility(empty ? View.GONE : View.VISIBLE);
             btnClear.setVisibility(empty ? View.INVISIBLE : View.VISIBLE);
 
-            int activeBg = requireContext().getColor(R.color.dokan_primary);
-            int activeFg = requireContext().getColor(R.color.dokan_on_primary);
-            int inactiveFg = requireContext().getColor(R.color.dokan_muted_on_soft);
-            btnStageReview.setText("1. Tinjau (" + state.getTotalQty() + ")");
-            if (onPayStage) {
-                btnStagePay.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-                btnStagePay.setTextColor(activeFg);
-                btnStageReview.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
-                btnStageReview.setTextColor(inactiveFg);
-            } else {
-                btnStageReview.setBackgroundTintList(ColorStateList.valueOf(activeBg));
-                btnStageReview.setTextColor(activeFg);
-                btnStagePay.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
-                btnStagePay.setTextColor(inactiveFg);
-            }
-
+            long total = state.getTotalAmount();
             tvSubtotal.setText(CurrencyFormatter.formatRupiah(state.getSubtotal()));
             tvDiscount.setText(state.orderDiscount > 0L
                     ? ("-" + CurrencyFormatter.formatRupiah(state.orderDiscount))
                     : "Rp0");
-            tvTotal.setText(CurrencyFormatter.formatRupiah(state.getTotalAmount()));
-            tvPayStageItemCount.setText("Total belanja · " + formatCartCountLabel(state));
-            tvPayStageTotal.setText(CurrencyFormatter.formatRupiah(state.getTotalAmount()));
-            tvQrisAmountHint.setText("Tagihan: " + CurrencyFormatter.formatRupiah(state.getTotalAmount()));
+            tvTotal.setText(CurrencyFormatter.formatRupiah(total));
+            tvQrisAmountHint.setText("Tagihan: " + CurrencyFormatter.formatRupiah(total));
+            updateCheckoutCtaText(total);
 
-            if (!empty) {
-                renderSmartCashChips(state.getTotalAmount());
+            if (empty) {
+                lastSmartCashTotal = -1L;
+                lastAutoPaidTotal = -1L;
+                updatingProgrammatically = true;
+                etPaidAmount.setText("");
+                etOrderDiscount.setText("");
+                updatingProgrammatically = false;
+            } else {
+                renderSmartCashChips(total);
+                syncPaidAmountWithTotal(total);
             }
 
+            // Jangan isi angka "0" ke etOrderDiscount; biarkan kosong agar langsung bisa mengetik nominal
             String currentRaw = etOrderDiscount.getText() != null ? etOrderDiscount.getText().toString().trim() : "";
-            Long currentParsed = CurrencyFormatter.parseRupiah(currentRaw);
+            Long currentParsed = currentRaw.isEmpty() ? 0L : CurrencyFormatter.parseRupiah(currentRaw);
             long shownDisc = currentParsed == null ? -1L : currentParsed;
-            if (shownDisc != state.orderDiscount && (!etOrderDiscount.hasFocus() || shownDisc > state.orderDiscount)) {
+            if (!empty && shownDisc != state.orderDiscount
+                    && (!etOrderDiscount.hasFocus() || shownDisc > state.orderDiscount)) {
                 updatingProgrammatically = true;
-                String synced = String.valueOf(state.orderDiscount);
+                String synced = state.orderDiscount > 0L ? String.valueOf(state.orderDiscount) : "";
                 etOrderDiscount.setText(synced);
                 if (etOrderDiscount.hasFocus()) {
                     etOrderDiscount.setSelection(synced.length());
@@ -1836,6 +1657,18 @@ public class KasirFragment extends Fragment {
             }
             btnCheckout.setEnabled(!empty && !viewModel.isCheckoutInFlight());
             updateChangePreview(state);
+        }
+
+        private void syncPaidAmountWithTotal(long total) {
+            if (etPaidAmount.hasFocus()) return;
+            String raw = etPaidAmount.getText() != null ? etPaidAmount.getText().toString().trim() : "";
+            Long cur = raw.isEmpty() ? null : CurrencyFormatter.parseRupiah(raw);
+            if (cur == null || cur == lastAutoPaidTotal || cur < total) {
+                updatingProgrammatically = true;
+                etPaidAmount.setText(String.valueOf(total));
+                lastAutoPaidTotal = total;
+                updatingProgrammatically = false;
+            }
         }
 
         private void updateChangePreview(@NonNull CartState state) {
@@ -1894,14 +1727,15 @@ public class KasirFragment extends Fragment {
                     mainHandler.post(() -> {
                         if (!isAdded() || getView() == null) return;
                         btnCheckout.setEnabled(true);
+                        updatingProgrammatically = true;
                         etPaidAmount.setText("");
+                        etOrderDiscount.setText("");
+                        updatingProgrammatically = false;
                         etKasbonName.setText("");
                         etKasbonPhone.setText("");
                         etKasbonAddress.setText("");
-                        onPayStage = false;
                         lastSmartCashTotal = -1L;
-                        selectedScannerKey = null;
-                        if (tvScannerModeFeedback != null) tvScannerModeFeedback.setVisibility(View.GONE);
+                        lastAutoPaidTotal = -1L;
                         if (onSuccessDismiss != null) onSuccessDismiss.run();
                         showCheckoutSuccessDialog(receipt);
                     });

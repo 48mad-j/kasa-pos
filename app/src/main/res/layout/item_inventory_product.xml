@@ -157,6 +157,18 @@
                         android:progressDrawable="@drawable/progress_kasa_forest" />
                 </LinearLayout>
 
+                <ImageButton
+                    android:id="@+id/btnInvQuickEdit"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_header_icon_box"
+                    android:contentDescription="Edit barang"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_edit"
+                    app:tint="@color/dokan_text" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnInvQuickAction"
                     style="@style/Widget.Dokan.Button.Tonal"
@@ -166,7 +178,7 @@
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
                     android:minHeight="44dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="10dp"
                     android:text="+ Stok"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -278,8 +290,13 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="44dp"
-                    android:text="Arsipkan"
-                    android:textSize="12sp" />
+                    android:text="Hapus"
+                    android:textSize="12sp"
+                    app:icon="@drawable/ic_trash"
+                    app:iconGravity="textStart"
+                    app:iconPadding="4dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/dokan_danger_on_bg" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -47,6 +47,7 @@
 
         <!-- Segmented Tab: Riwayat Transaksi | Buku Kasbon -->
         <LinearLayout
+            android:id="@+id/panelTrxModeTabs"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"

@@ -17,6 +17,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.util.CurrencyFormatter;
+import com.nata.pos.core.util.UnitConverter;
 import com.nata.pos.demo.R;
 
 import java.util.ArrayList;
@@ -147,8 +148,13 @@ final class KulakanAdapter extends RecyclerView.Adapter<KulakanAdapter.VH> {
         String productId = p.productId;
 
         holder.tvName.setText(p.name);
-        holder.tvSub.setText("Stok " + p.stockQty + " " + p.baseUnit
-                + " · Modal " + CurrencyFormatter.formatRupiah(p.costPrice));
+        if (UnitConverter.isBulkQuarterBaseUnit(p.baseUnit)) {
+            holder.tvSub.setText("Stok " + UnitConverter.formatQuarterKgWeight(p.stockQty)
+                    + " · Modal " + CurrencyFormatter.formatRupiah(p.costPrice) + "/1/4 kg");
+        } else {
+            holder.tvSub.setText("Stok " + p.stockQty + " " + p.baseUnit
+                    + " · Modal " + CurrencyFormatter.formatRupiah(p.costPrice));
+        }
         holder.tvQty.setText(String.valueOf(qtyMap.getOrDefault(productId, 5)));
         holder.btnMinus.setContentDescription("Kurangi jumlah kulakan " + p.name);
         holder.btnPlus.setContentDescription("Tambah jumlah kulakan " + p.name);

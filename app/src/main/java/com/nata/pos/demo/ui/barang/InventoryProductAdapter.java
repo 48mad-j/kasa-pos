@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.nata.pos.core.data.local.entity.ProductUnitEntity;
 import com.nata.pos.core.data.local.model.ProductWithUnits;
 import com.nata.pos.core.data.repository.InventoryRepository;
 import com.nata.pos.core.util.CurrencyFormatter;
@@ -101,22 +103,40 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
         }
 
         holder.tvName.setText(item.product.name);
+        boolean isBulk = item.isBulkQuarterKg();
+        ProductUnitEntity kgUnit = isBulk ? item.findUnitByConversion(4) : null;
+        long displaySell = isBulk
+                ? (kgUnit != null ? kgUnit.unitPrice : item.product.sellPrice * 4L)
+                : item.product.sellPrice;
+        long displayCost = isBulk ? (item.product.costPrice * 4L) : item.product.costPrice;
+        String unitSuffix = isBulk ? "/Kg" : ("/" + item.product.baseUnit);
+
         if (showCostPrice) {
-            holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(item.product.sellPrice)
-                    + " · Modal " + CurrencyFormatter.formatRupiah(item.product.costPrice));
-            long margin = item.product.sellPrice - item.product.costPrice;
-            holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(item.product.costPrice)
-                    + " · Jual " + CurrencyFormatter.formatRupiah(item.product.sellPrice)
-                    + "/" + item.product.baseUnit
-                    + " · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
-                    + " · " + item.units.size() + " satuan");
+            if (isBulk) {
+                holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell) + "/Kg"
+                        + " · Modal " + CurrencyFormatter.formatRupiah(displayCost) + "/Kg · Curah");
+                long margin = displaySell - displayCost;
+                holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
+                        + "/Kg · Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                        + "/Kg · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
+                        + "/Kg · Curah (1/4, 1/2, 1 Kg)");
+            } else {
+                holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                        + " · Modal " + CurrencyFormatter.formatRupiah(displayCost));
+                long margin = displaySell - displayCost;
+                holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
+                        + " · Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                        + unitSuffix
+                        + " · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
+                        + " · " + item.units.size() + " satuan");
+            }
         } else {
             holder.tvSellInfo.setText(item.product.category
-                    + " · Jual " + CurrencyFormatter.formatRupiah(item.product.sellPrice)
-                    + "/" + item.product.baseUnit);
-            holder.tvCostInfo.setText("Jual " + CurrencyFormatter.formatRupiah(item.product.sellPrice)
-                    + "/" + item.product.baseUnit
-                    + " · " + item.units.size() + " satuan");
+                    + " · Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                    + unitSuffix + (isBulk ? " · Curah" : ""));
+            holder.tvCostInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                    + unitSuffix
+                    + " · " + (isBulk ? "Curah (1/4, 1/2, 1 Kg)" : (item.units.size() + " satuan")));
         }
 
         String barcode = item.product.barcode != null && !item.product.barcode.isEmpty()
@@ -125,7 +145,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
         holder.tvCatBarcode.setText(item.product.category + " · " + barcode);
 
         holder.tvStock.setText("Stok " + item.getFormattedStockBreakdown()
-                + " (min. " + item.product.minStock + ")");
+                + " (min. " + item.getFormattedMinStock() + ")");
         holder.tvExpandHint.setText(expanded ? "Tutup" : "Detail");
 
         int refMax = Math.max(20, Math.max(item.product.minStock * 3, item.product.stockQty));
@@ -153,23 +173,34 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
 
         int progressColor;
         if (item.product.isArchived) {
-            holder.tvBadge.setText("Arsip");
+            holder.tvBadge.setText("Terhapus");
             holder.tvBadge.setBackgroundResource(R.drawable.bg_dokan_input);
             holder.tvBadge.setTextColor(ctx.getColor(R.color.dokan_muted_on_soft));
             progressColor = ctx.getColor(R.color.dokan_muted);
             holder.btnQuickAction.setText("Pulihkan");
             holder.btnQuickAction.setOnClickListener(v -> listener.onArchiveToggle(item));
+            if (holder.btnQuickEdit != null) {
+                holder.btnQuickEdit.setVisibility(View.GONE);
+            }
             holder.btnStockIn.setVisibility(View.GONE);
             holder.btnReturn.setVisibility(View.GONE);
             holder.btnArchiveToggle.setText("Pulihkan");
+            holder.btnArchiveToggle.setIcon(null);
             holder.btnArchiveToggle.setBackgroundTintList(ColorStateList.valueOf(ctx.getColor(R.color.dokan_primary_soft)));
             holder.btnArchiveToggle.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
         } else {
             holder.btnQuickAction.setText("+ Stok");
             holder.btnQuickAction.setOnClickListener(v -> listener.onStockIn(item));
+            if (holder.btnQuickEdit != null) {
+                holder.btnQuickEdit.setVisibility(View.VISIBLE);
+                holder.btnQuickEdit.setContentDescription("Edit " + item.product.name);
+                holder.btnQuickEdit.setOnClickListener(v -> listener.onEdit(item));
+            }
             holder.btnStockIn.setVisibility(View.VISIBLE);
             holder.btnReturn.setVisibility(View.VISIBLE);
-            holder.btnArchiveToggle.setText("Arsipkan");
+            holder.btnArchiveToggle.setText("Hapus");
+            holder.btnArchiveToggle.setIconResource(R.drawable.ic_trash);
+            holder.btnArchiveToggle.setIconTint(ColorStateList.valueOf(ctx.getColor(R.color.dokan_danger_on_bg)));
             holder.btnArchiveToggle.setBackgroundTintList(ColorStateList.valueOf(ctx.getColor(R.color.dokan_danger_bg)));
             holder.btnArchiveToggle.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
 
@@ -238,6 +269,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
         final TextView tvExpandHint;
         final TextView tvExpiryTag;
         final ProgressBar progressStock;
+        @Nullable final ImageButton btnQuickEdit;
         final MaterialButton btnQuickAction;
         final MaterialButton btnStockIn;
         final MaterialButton btnReturn;
@@ -260,6 +292,7 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
             tvExpandHint = itemView.findViewById(R.id.tvInvExpandHint);
             tvExpiryTag = itemView.findViewById(R.id.tvInvExpiryTag);
             progressStock = itemView.findViewById(R.id.progressInvStock);
+            btnQuickEdit = itemView.findViewById(R.id.btnInvQuickEdit);
             btnQuickAction = itemView.findViewById(R.id.btnInvQuickAction);
             btnStockIn = itemView.findViewById(R.id.btnInvStockIn);
             btnReturn = itemView.findViewById(R.id.btnInvReturn);

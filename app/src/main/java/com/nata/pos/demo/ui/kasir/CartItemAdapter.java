@@ -14,6 +14,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.nata.pos.core.domain.CartItem;
 import com.nata.pos.core.util.CurrencyFormatter;
+import com.nata.pos.core.util.UnitConverter;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
 
@@ -80,7 +81,14 @@ public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
         }
 
         StringBuilder meta = new StringBuilder();
-        if (item.unit.conversionQty > 1) {
+        boolean isBulkQuarter = UnitConverter.isBulkQuarterBaseUnit(item.product.baseUnit);
+        if (isBulkQuarter) {
+            String unitLabel = item.unit.conversionQty == 4
+                    && "Kg".equalsIgnoreCase(item.unit.unitName.trim())
+                    ? "1 Kg"
+                    : item.unit.unitName;
+            meta.append(unitLabel);
+        } else if (item.unit.conversionQty > 1) {
             meta.append(item.unit.unitName)
                     .append(" isi ")
                     .append(item.unit.conversionQty)
@@ -106,7 +114,7 @@ public class CartItemAdapter extends RecyclerView.Adapter<CartItemAdapter.VH> {
         final String itemKey = item.getKey();
         if (expanded) {
             if (!holder.etDiscount.hasFocus()) {
-                holder.etDiscount.setText(String.valueOf(item.itemDiscount));
+                holder.etDiscount.setText(item.itemDiscount > 0L ? String.valueOf(item.itemDiscount) : "");
             }
             holder.btnApplyDiscount.setOnClickListener(v -> {
                 CartItem live = findItemByKey(itemKey);

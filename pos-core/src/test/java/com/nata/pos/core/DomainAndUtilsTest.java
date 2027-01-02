@@ -87,6 +87,42 @@ public class DomainAndUtilsTest {
                 new UnitConverter.UnitSpec("Botol", 1, 30_000L, true),
                 new UnitConverter.UnitSpec("Dus", 12, 348_000L, false));
         assertEquals("29 Botol (2 Dus 5 Botol)", UnitConverter.formatStockBreakdown(29, "Botol", specs));
+
+        // Format barang curah kelipatan 1/4 kg (menghindari "400 1/4 kg")
+        assertTrue(UnitConverter.isBulkQuarterBaseUnit("1/4 kg"));
+        assertTrue(UnitConverter.isBulkQuarterBaseUnit("1/4 Kg"));
+        assertFalse(UnitConverter.isBulkQuarterBaseUnit("Kg"));
+        assertEquals("0 kg", UnitConverter.formatQuarterKgWeight(0));
+        assertEquals("1/4 kg", UnitConverter.formatQuarterKgWeight(1));
+        assertEquals("1/2 kg", UnitConverter.formatQuarterKgWeight(2));
+        assertEquals("3/4 kg", UnitConverter.formatQuarterKgWeight(3));
+        assertEquals("1 kg", UnitConverter.formatQuarterKgWeight(4));
+        assertEquals("100 kg", UnitConverter.formatQuarterKgWeight(400));
+        assertEquals("100,25 kg", UnitConverter.formatQuarterKgWeight(401));
+        assertEquals("100,5 kg", UnitConverter.formatQuarterKgWeight(402));
+        assertEquals("100,75 kg", UnitConverter.formatQuarterKgWeight(403));
+
+        List<UnitConverter.UnitSpec> bulkSpecs = Arrays.asList(
+                new UnitConverter.UnitSpec("1/4 kg", 1, 6_500L, true),
+                new UnitConverter.UnitSpec("1/2 kg", 2, 12_500L, false),
+                new UnitConverter.UnitSpec("Kg", 4, 25_000L, false));
+        assertTrue(UnitConverter.isBulkQuarterKg("1/4 kg", bulkSpecs));
+        assertEquals("100 kg", UnitConverter.formatStockBreakdown(400, "1/4 kg", bulkSpecs));
+        assertEquals("10,5 kg", UnitConverter.formatStockBreakdown(42, "1/4 kg", bulkSpecs));
+
+        ProductEntity gula = new ProductEntity("p-gula", "s-1", "Gula Pasir", 5_000L, 6_500L);
+        gula.baseUnit = "1/4 kg";
+        gula.stockQty = 400;
+        gula.minStock = 8;
+        ProductWithUnits gulaPw = new ProductWithUnits(gula, Arrays.asList(
+                new ProductUnitEntity("u-q", "p-gula", "1/4 kg", 1, 6_500L, true),
+                new ProductUnitEntity("u-h", "p-gula", "1/2 kg", 2, 12_500L, false),
+                new ProductUnitEntity("u-k", "p-gula", "Kg", 4, 25_000L, false)));
+        assertTrue(gulaPw.isBulkQuarterKg());
+        assertEquals("100 kg", gulaPw.getFormattedStockCompact());
+        assertEquals("100 kg", gulaPw.getFormattedStockBreakdown());
+        assertEquals("2 kg", gulaPw.getFormattedMinStock());
+        assertEquals(25_000L, gulaPw.findUnitByConversion(4).unitPrice);
     }
 
     @Test

@@ -99,15 +99,67 @@ public final class UnitConverter {
         return gross - itemDiscount;
     }
 
+    /** Memeriksa apakah nama satuan dasar merepresentasikan takaran seperempat kilogram. */
+    public static boolean isBulkQuarterBaseUnit(@Nullable String baseUnitName) {
+        if (baseUnitName == null) return false;
+        String compact = baseUnitName.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+        return "1/4kg".equals(compact) || "¼kg".equals(compact);
+    }
+
+    /**
+     * Memeriksa apakah produk merupakan barang curah berbasis 1/4 kg (memiliki satuan dasar 1/4 kg
+     * dan satuan kelipatan 4 seperti Kg / 1 Kg).
+     */
+    public static boolean isBulkQuarterKg(
+            @Nullable String baseUnitName,
+            @Nullable List<UnitSpec> units) {
+        if (!isBulkQuarterBaseUnit(baseUnitName) || units == null || units.isEmpty()) {
+            return false;
+        }
+        for (UnitSpec u : units) {
+            if (u != null && u.conversionQty == 4) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Memformat jumlah unit 1/4 kg ke label berat alami untuk pengguna Indonesia.
+     * Contoh: {@code 400 -> "100 kg"}, {@code 401 -> "100,25 kg"}, {@code 402 -> "100,5 kg"},
+     * {@code 2 -> "1/2 kg"}, {@code 1 -> "1/4 kg"}.
+     */
+    @NonNull
+    public static String formatQuarterKgWeight(int quarterUnits) {
+        if (quarterUnits == 0) return "0 kg";
+        String sign = quarterUnits < 0 ? "-" : "";
+        long abs = Math.abs((long) quarterUnits);
+        long wholeKg = abs / 4L;
+        int rem = (int) (abs % 4L);
+        if (wholeKg == 0L) {
+            if (rem == 1) return sign + "1/4 kg";
+            if (rem == 2) return sign + "1/2 kg";
+            return sign + "3/4 kg";
+        }
+        if (rem == 0) return sign + wholeKg + " kg";
+        if (rem == 1) return sign + wholeKg + ",25 kg";
+        if (rem == 2) return sign + wholeKg + ",5 kg";
+        return sign + wholeKg + ",75 kg";
+    }
+
     /**
      * Memformat tampilan stok dasar beserta ekuivalen satuan terbesarnya.
      * Contoh: {@code 29 Botol} dengan {@code Dus (12)} => {@code "29 Botol (2 Dus 5 Botol)"}.
+     * Untuk barang curah {@code 1/4 kg}, langsung mengembalikan berat alami (mis. {@code "100 kg"}).
      */
     @NonNull
     public static String formatStockBreakdown(
             int baseStockQty,
             @NonNull String baseUnitName,
             @Nullable List<UnitSpec> units) {
+        if (isBulkQuarterKg(baseUnitName, units)) {
+            return formatQuarterKgWeight(baseStockQty);
+        }
         String baseLabel = baseStockQty + " " + baseUnitName;
         if (baseStockQty <= 0 || units == null || units.isEmpty()) {
             return baseLabel;

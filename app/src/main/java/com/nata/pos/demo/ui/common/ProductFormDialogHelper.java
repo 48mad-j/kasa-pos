@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,8 +24,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.nata.pos.core.data.local.entity.ProductEntity;
@@ -41,12 +43,14 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Form Tambah / Edit Barang bersama untuk tab Barang dan Tambah Cepat dari scan barcode Kasir.
- * Dilengkapi pemilih foto opsional, kalender DatePicker kedaluwarsa, dan validasi stok/harga aman.
+ * Form Tambah / Edit Barang full-width (Modal BottomSheet) bersama untuk tab Barang dan Kasir.
+ * Fitur utama:
+ * - Switcher [Satuan Biasa | Curah / Timbang] langsung di bagian atas form tanpa popup kedua
+ * - Auto-hitung harga eceran 1/4 kg & 1/2 kg (tetap bisa diedit manual) dan auto-konversi barang lama
+ * - Pemilih foto opsional, kalender DatePicker kedaluwarsa, dan validasi stok/harga aman
  */
 public final class ProductFormDialogHelper {
     private static final String[] BULAN_ID = {
@@ -65,6 +69,10 @@ public final class ProductFormDialogHelper {
 
     public interface OnSavedListener {
         void onSaved(@NonNull ProductWithUnits saved, boolean addMore);
+    }
+
+    public interface OnDeleteListener {
+        void onDeleteRequested(@NonNull ProductWithUnits item, @NonNull Runnable dismissForm);
     }
 
     /** Hasil perhitungan otomatis satuan barang curah (satuan dasar 1/4 kg, tambahan 1/2 kg dan Kg). */
@@ -120,6 +128,45 @@ public final class ProductFormDialogHelper {
         return new BulkQuarterSpec(costPerQuarter, sellPerQuarter, sellPerHalf, safeSell, stockQuarters, 8);
     }
 
+    /**
+     * Mengonversi input berat dalam Kg (mendukung titik atau koma, mis. {@code "10"}, {@code "10.5"},
+     * {@code "2,25"}) menjadi jumlah satuan dasar 1/4 kg bulat.
+     */
+    public static int parseKgToQuarterUnits(@NonNull String raw) {
+        String trimmed = raw.trim().replace(',', '.');
+        if (trimmed.isEmpty()) return 0;
+        final double kg;
+        try {
+            kg = Double.parseDouble(trimmed);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Format berat Kg tidak valid.");
+        }
+        if (!Double.isFinite(kg) || kg < 0.0) {
+            throw new IllegalArgumentException("Berat Kg tidak boleh negatif.");
+        }
+        if (kg > (Integer.MAX_VALUE / 4.0)) {
+            throw new IllegalArgumentException("Jumlah stok Kg terlalu besar.");
+        }
+        double rawQuarters = kg * 4.0;
+        long rounded = Math.round(rawQuarters);
+        if (Math.abs(rawQuarters - rounded) > 0.001) {
+            throw new IllegalArgumentException("Gunakan kelipatan 0,25 kg (contoh: 0.25 · 0.5 · 1 · 10.5).");
+        }
+        return (int) rounded;
+    }
+
+    /** Memformat jumlah satuan 1/4 kg kembali ke teks input Kg (mis. {@code 40 -> "10"}, {@code 41 -> "10.25"}). */
+    @NonNull
+    public static String formatQuarterUnitsForInput(int quarters) {
+        if (quarters <= 0) return "0";
+        int whole = quarters / 4;
+        int rem = quarters % 4;
+        if (rem == 0) return String.valueOf(whole);
+        if (rem == 1) return whole + ".25";
+        if (rem == 2) return whole + ".5";
+        return whole + ".75";
+    }
+
     private static long roundUpToStep(long value, long step) {
         if (value <= 0L || step <= 1L) return Math.max(0L, value);
         long rem = value % step;
@@ -154,8 +201,9 @@ public final class ProductFormDialogHelper {
             @NonNull PhotoPickerBridge photoBridge,
             @Nullable ProductWithUnits existing,
             @Nullable OnSavedListener onSaved,
+            @Nullable OnDeleteListener onDelete,
             @Nullable Runnable onDismiss) {
-        return showInternal(host, viewModel, scanner, photoBridge, existing, null, false, onSaved, onDismiss);
+        return showInternal(host, viewModel, scanner, photoBridge, existing, null, false, onSaved, onDelete, onDismiss);
     }
 
     /**
@@ -171,7 +219,7 @@ public final class ProductFormDialogHelper {
             @NonNull String scannedBarcode,
             @NonNull OnSavedListener onSaved,
             @Nullable Runnable onDismiss) {
-        return showInternal(host, viewModel, scanner, photoBridge, null, scannedBarcode, true, onSaved, onDismiss);
+        return showInternal(host, viewModel, scanner, photoBridge, null, scannedBarcode, true, onSaved, null, onDismiss);
     }
 
     @NonNull
@@ -184,12 +232,26 @@ public final class ProductFormDialogHelper {
             @Nullable String prefillBarcode,
             boolean quickAddFromKasir,
             @Nullable OnSavedListener onSaved,
+            @Nullable OnDeleteListener onDelete,
             @Nullable Runnable onDismiss) {
         Context ctx = host.requireContext();
         Handler mainHandler = new Handler(Looper.getMainLooper());
+        BottomSheetDialog sheet = new BottomSheetDialog(ctx, R.style.Theme_Dokan_BottomSheetDialog);
         View form = LayoutInflater.from(ctx).inflate(R.layout.dialog_product_form, null, false);
+        sheet.setContentView(form);
 
+        TextView tvSheetTitle = form.findViewById(R.id.tvFormSheetTitle);
+        MaterialButton btnDeleteProduct = form.findViewById(R.id.btnFormDeleteProduct);
+        MaterialButton btnSheetClose = form.findViewById(R.id.btnFormSheetClose);
         TextView tvQuickBanner = form.findViewById(R.id.tvFormQuickAddBanner);
+
+        MaterialButton btnTypeStandard = form.findViewById(R.id.btnFormTypeStandard);
+        MaterialButton btnTypeBulk = form.findViewById(R.id.btnFormTypeBulk);
+        TextView tvSaleTypeHint = form.findViewById(R.id.tvFormSaleTypeHint);
+
+        View panelStandardPricing = form.findViewById(R.id.panelFormStandardPricing);
+        View panelBulkPricing = form.findViewById(R.id.panelFormBulkPricing);
+
         View panelPhotoBox = form.findViewById(R.id.panelFormPhotoBox);
         ImageView ivPhotoPreview = form.findViewById(R.id.ivFormPhotoPreview);
         View ivPhotoPlaceholderIcon = form.findViewById(R.id.ivFormPhotoPlaceholderIcon);
@@ -197,29 +259,165 @@ public final class ProductFormDialogHelper {
         TextView tvPhotoSub = form.findViewById(R.id.tvFormPhotoSub);
         MaterialButton btnPickPhoto = form.findViewById(R.id.btnFormPickPhoto);
         MaterialButton btnRemovePhoto = form.findViewById(R.id.btnFormRemovePhoto);
+
         TextInputEditText etName = form.findViewById(R.id.etFormProdName);
         TextInputLayout tilBarcode = form.findViewById(R.id.tilFormProdBarcode);
         TextInputEditText etBarcode = form.findViewById(R.id.etFormProdBarcode);
         TextInputEditText etCategory = form.findViewById(R.id.etFormProdCategory);
+
+        // Panel Satuan Biasa
+        TextInputEditText etBaseUnit = form.findViewById(R.id.etFormProdBaseUnit);
         TextInputEditText etCost = form.findViewById(R.id.etFormProdCost);
         TextInputEditText etSell = form.findViewById(R.id.etFormProdSell);
-        TextInputEditText etBaseUnit = form.findViewById(R.id.etFormProdBaseUnit);
         TextInputEditText etStock = form.findViewById(R.id.etFormProdStock);
         TextInputEditText etMinStock = form.findViewById(R.id.etFormProdMinStock);
+        LinearLayout containerExtra = form.findViewById(R.id.containerExtraUnits);
+
+        // Panel Curah / Timbang
+        TextInputEditText etBulkCostKg = form.findViewById(R.id.etFormBulkCostKg);
+        TextInputEditText etBulkSellKg = form.findViewById(R.id.etFormBulkSellKg);
+        TextInputEditText etBulkQuarterPrice = form.findViewById(R.id.etFormBulkQuarterPrice);
+        TextInputEditText etBulkHalfPrice = form.findViewById(R.id.etFormBulkHalfPrice);
+        TextInputEditText etBulkStockKg = form.findViewById(R.id.etFormBulkStockKg);
+        TextInputEditText etBulkMinStockKg = form.findViewById(R.id.etFormBulkMinStockKg);
+
         TextInputLayout tilExpiry = form.findViewById(R.id.tilFormProdExpiry);
         TextInputEditText etExpiry = form.findViewById(R.id.etFormProdExpiry);
         MaterialButton btnClearExpiry = form.findViewById(R.id.btnFormClearExpiry);
-        LinearLayout containerExtra = form.findViewById(R.id.containerExtraUnits);
-        MaterialButton btnBulkPreset = form.findViewById(R.id.btnFormBulkQuarterPreset);
         MaterialButton btnSaveAddMore = form.findViewById(R.id.btnFormSaveAndAddMore);
         MaterialButton btnSaveFinish = form.findViewById(R.id.btnFormSaveAndFinish);
 
+        final boolean[] bulkMode = {existing != null && existing.isBulkQuarterKg()};
+        final boolean[] updatingBulkPrices = {false};
+        final boolean[] userTouchedQuarter = {false};
+        final boolean[] userTouchedHalf = {false};
         final String[] selectedExpiryIso = {existing != null ? existing.product.expiredDate : null};
         final String[] existingPhotoPath = {existing != null ? existing.product.photoPath : null};
         final Uri[] pendingPickedPhotoUri = {null};
         final boolean[] photoRemoved = {false};
         final AtomicLong photoPreviewSeq = new AtomicLong(0L);
-        final int previewPx = Math.max(152, Math.round(76f * ctx.getResources().getDisplayMetrics().density * 2f));
+        final int previewPx = Math.max(144, Math.round(72f * ctx.getResources().getDisplayMetrics().density * 2f));
+
+        final ProductUnitEntity existingHalfUnit = existing != null ? existing.findUnitByConversion(2) : null;
+        final ProductUnitEntity existingKgUnit = existing != null ? existing.findUnitByConversion(4) : null;
+        final String existingHalfUnitId = existingHalfUnit != null ? existingHalfUnit.unitId : null;
+        final String existingKgUnitId = existingKgUnit != null ? existingKgUnit.unitId : null;
+
+        btnSheetClose.setOnClickListener(v -> sheet.dismiss());
+        if (btnDeleteProduct != null) {
+            if (existing != null && onDelete != null) {
+                btnDeleteProduct.setVisibility(View.VISIBLE);
+                if (existing.product.isArchived) {
+                    btnDeleteProduct.setText("Pulihkan");
+                    btnDeleteProduct.setIcon(null);
+                    btnDeleteProduct.setBackgroundTintList(
+                            ColorStateList.valueOf(ctx.getColor(R.color.dokan_primary_soft)));
+                    btnDeleteProduct.setTextColor(ctx.getColor(R.color.dokan_primary_on_soft));
+                } else {
+                    btnDeleteProduct.setText("Hapus");
+                    btnDeleteProduct.setIconResource(R.drawable.ic_trash);
+                    btnDeleteProduct.setIconTint(
+                            ColorStateList.valueOf(ctx.getColor(R.color.dokan_danger_on_bg)));
+                    btnDeleteProduct.setBackgroundTintList(
+                            ColorStateList.valueOf(ctx.getColor(R.color.dokan_danger_bg)));
+                    btnDeleteProduct.setTextColor(ctx.getColor(R.color.dokan_danger_on_bg));
+                }
+                btnDeleteProduct.setOnClickListener(v -> onDelete.onDeleteRequested(existing, sheet::dismiss));
+            } else {
+                btnDeleteProduct.setVisibility(View.GONE);
+            }
+        }
+
+        // Auto-hitung harga 1/4 kg & 1/2 kg saat mengetik Harga Jual per 1 Kg
+        etBulkSellKg.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (updatingBulkPrices[0]) return;
+                long sellKg = parseLongOrZero(etBulkSellKg);
+                if (sellKg <= 0L) return;
+                BulkQuarterSpec spec = calculateBulkQuarterSpec(parseLongOrZero(etBulkCostKg), sellKg, 1);
+                updatingBulkPrices[0] = true;
+                if (!userTouchedQuarter[0]) {
+                    etBulkQuarterPrice.setText(String.valueOf(spec.sellPerQuarter));
+                }
+                if (!userTouchedHalf[0]) {
+                    etBulkHalfPrice.setText(String.valueOf(spec.sellPerHalf));
+                }
+                updatingBulkPrices[0] = false;
+            }
+        });
+        etBulkQuarterPrice.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!updatingBulkPrices[0]) userTouchedQuarter[0] = true;
+            }
+        });
+        etBulkHalfPrice.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!updatingBulkPrices[0]) userTouchedHalf[0] = true;
+            }
+        });
+
+        Runnable renderSaleTypeMode = () -> {
+            boolean isBulk = bulkMode[0];
+            int activeBg = ctx.getColor(R.color.dokan_primary);
+            int activeFg = ctx.getColor(R.color.dokan_on_primary);
+            int inactiveFg = ctx.getColor(R.color.dokan_muted_on_soft);
+
+            if (isBulk) {
+                btnTypeBulk.setBackgroundTintList(ColorStateList.valueOf(activeBg));
+                btnTypeBulk.setTextColor(activeFg);
+                btnTypeStandard.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+                btnTypeStandard.setTextColor(inactiveFg);
+                tvSaleTypeHint.setText("Otomatis siapkan takaran 1/4 kg, 1/2 kg, dan 1 Kg untuk barang timbang.");
+                panelStandardPricing.setVisibility(View.GONE);
+                panelBulkPricing.setVisibility(View.VISIBLE);
+            } else {
+                btnTypeStandard.setBackgroundTintList(ColorStateList.valueOf(activeBg));
+                btnTypeStandard.setTextColor(activeFg);
+                btnTypeBulk.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+                btnTypeBulk.setTextColor(inactiveFg);
+                tvSaleTypeHint.setText("Untuk barang kemasan seperti Pcs, Botol, Bungkus, atau Dus.");
+                panelStandardPricing.setVisibility(View.VISIBLE);
+                panelBulkPricing.setVisibility(View.GONE);
+            }
+        };
+
+        btnTypeStandard.setOnClickListener(v -> {
+            if (!bulkMode[0]) return;
+            // Bawa nilai harga dari mode Curah jika kolom Satuan Biasa masih kosong
+            if (readText(etCost).isEmpty() && !readText(etBulkCostKg).isEmpty()) {
+                etCost.setText(readText(etBulkCostKg));
+            }
+            if (readText(etSell).isEmpty() && !readText(etBulkSellKg).isEmpty()) {
+                etSell.setText(readText(etBulkSellKg));
+            }
+            bulkMode[0] = false;
+            renderSaleTypeMode.run();
+        });
+
+        btnTypeBulk.setOnClickListener(v -> {
+            if (bulkMode[0]) return;
+            // Konversi cepat 1-ketuk: bawa harga & stok dari Satuan Biasa jika kolom Curah belum diisi
+            boolean bulkSellEmpty = readText(etBulkSellKg).isEmpty();
+            if (readText(etBulkCostKg).isEmpty() && !readText(etCost).isEmpty()) {
+                etBulkCostKg.setText(readText(etCost));
+            }
+            if (bulkSellEmpty && !readText(etSell).isEmpty()) {
+                userTouchedQuarter[0] = false;
+                userTouchedHalf[0] = false;
+                etBulkSellKg.setText(readText(etSell));
+            }
+            if (existing != null && !existing.isBulkQuarterKg() && !readText(etStock).isEmpty()) {
+                etBulkStockKg.setText(readText(etStock));
+                if (!readText(etMinStock).isEmpty()) {
+                    etBulkMinStockKg.setText(readText(etMinStock));
+                }
+            }
+            bulkMode[0] = true;
+            renderSaleTypeMode.run();
+        });
 
         Runnable syncExpiryField = () -> {
             String iso = selectedExpiryIso[0];
@@ -265,8 +463,8 @@ public final class ProductFormDialogHelper {
             ivPhotoPreview.setImageDrawable(null);
             ivPhotoPreview.setVisibility(View.GONE);
             ivPhotoPlaceholderIcon.setVisibility(View.VISIBLE);
-            tvPhotoTitle.setText("Tambah foto");
-            tvPhotoSub.setText("Opsional. Tampil di mode Grid Kasir.");
+            tvPhotoTitle.setText("Foto Produk (Opsional)");
+            tvPhotoSub.setText("Tampil di tampilan Grid Kasir.");
             btnPickPhoto.setText("Pilih foto");
             btnRemovePhoto.setVisibility(View.GONE);
         };
@@ -310,7 +508,7 @@ public final class ProductFormDialogHelper {
                         ivPhotoPreview.setVisibility(View.VISIBLE);
                         ivPhotoPlaceholderIcon.setVisibility(View.GONE);
                         tvPhotoTitle.setText("Foto produk terpasang");
-                        tvPhotoSub.setText("Opsional. Ganti atau hapus kapan saja.");
+                        tvPhotoSub.setText("Ganti atau hapus kapan saja.");
                         btnPickPhoto.setText("Ganti foto");
                         btnRemovePhoto.setVisibility(View.VISIBLE);
                     } else {
@@ -346,50 +544,35 @@ public final class ProductFormDialogHelper {
         form.findViewById(R.id.btnFormAddExtraUnit)
                 .setOnClickListener(v -> addExtraUnitRow(ctx, containerExtra, extraRows, null, "", "", ""));
 
-        if (btnBulkPreset != null) {
-            if (existing != null) {
-                btnBulkPreset.setVisibility(View.GONE);
-            } else {
-                btnBulkPreset.setVisibility(View.VISIBLE);
-                btnBulkPreset.setOnClickListener(v -> showBulkQuarterPresetDialog(
-                        ctx,
-                        quickAddFromKasir ? 1 : 10,
-                        spec -> {
-                            etBaseUnit.setText("1/4 kg");
-                            etCost.setText(String.valueOf(spec.costPerQuarter));
-                            etSell.setText(String.valueOf(spec.sellPerQuarter));
-                            containerExtra.removeAllViews();
-                            extraRows.clear();
-                            addExtraUnitRow(ctx, containerExtra, extraRows, null,
-                                    "1/2 kg", "2", String.valueOf(spec.sellPerHalf));
-                            addExtraUnitRow(ctx, containerExtra, extraRows, null,
-                                    "Kg", "4", String.valueOf(spec.sellPerKg));
-                            int appliedStock = quickAddFromKasir
-                                    ? Math.max(1, spec.stockQuarters)
-                                    : spec.stockQuarters;
-                            etStock.setText(String.valueOf(appliedStock));
-                            etMinStock.setText(String.valueOf(spec.minStockQuarters));
-                            Toast.makeText(ctx,
-                                    "Satuan curah 1/4 kg, 1/2 kg, dan Kg diterapkan. Cek harga lalu simpan.",
-                                    Toast.LENGTH_LONG).show();
-                        }));
-            }
-        }
-
         if (existing != null) {
             ProductEntity p = existing.product;
             etName.setText(p.name);
             etBarcode.setText(p.barcode != null ? p.barcode : "");
             etCategory.setText(p.category);
-            etCost.setText(String.valueOf(p.costPrice));
-            etSell.setText(String.valueOf(p.sellPrice));
-            etBaseUnit.setText(p.baseUnit);
-            etStock.setText(String.valueOf(p.stockQty));
-            etMinStock.setText(String.valueOf(p.minStock));
-            for (ProductUnitEntity u : existing.units) {
-                if (!u.isBase) {
-                    addExtraUnitRow(ctx, containerExtra, extraRows, u.unitId,
-                            u.unitName, String.valueOf(u.conversionQty), String.valueOf(u.unitPrice));
+
+            if (existing.isBulkQuarterKg()) {
+                updatingBulkPrices[0] = true;
+                long costPerKg = p.costPrice * 4L;
+                long sellPerKg = existingKgUnit != null ? existingKgUnit.unitPrice : (p.sellPrice * 4L);
+                long sellHalf = existingHalfUnit != null ? existingHalfUnit.unitPrice : (p.sellPrice * 2L);
+                etBulkCostKg.setText(costPerKg > 0L ? String.valueOf(costPerKg) : "");
+                etBulkSellKg.setText(String.valueOf(sellPerKg));
+                etBulkQuarterPrice.setText(String.valueOf(p.sellPrice));
+                etBulkHalfPrice.setText(String.valueOf(sellHalf));
+                etBulkStockKg.setText(formatQuarterUnitsForInput(p.stockQty));
+                etBulkMinStockKg.setText(formatQuarterUnitsForInput(p.minStock));
+                updatingBulkPrices[0] = false;
+            } else {
+                etCost.setText(p.costPrice > 0L ? String.valueOf(p.costPrice) : "");
+                etSell.setText(String.valueOf(p.sellPrice));
+                etBaseUnit.setText(p.baseUnit);
+                etStock.setText(String.valueOf(p.stockQty));
+                etMinStock.setText(String.valueOf(p.minStock));
+                for (ProductUnitEntity u : existing.units) {
+                    if (!u.isBase) {
+                        addExtraUnitRow(ctx, containerExtra, extraRows, u.unitId,
+                                u.unitName, String.valueOf(u.conversionQty), String.valueOf(u.unitPrice));
+                    }
                 }
             }
             btnSaveAddMore.setVisibility(View.GONE);
@@ -404,26 +587,21 @@ public final class ProductFormDialogHelper {
             }
             tvQuickBanner.setVisibility(View.VISIBLE);
             etStock.setText("1");
+            etBulkStockKg.setText("1");
             btnSaveAddMore.setVisibility(View.GONE);
             btnSaveFinish.setText("Simpan & Masuk Keranjang");
-            btnSaveFinish.setBackgroundTintList(ColorStateList.valueOf(ctx.getColor(R.color.dokan_primary)));
-            btnSaveFinish.setTextColor(ctx.getColor(R.color.dokan_on_primary));
-            btnSaveFinish.setStrokeWidth(0);
         }
 
+        String sheetTitle = existing != null
+                ? "Ubah Barang"
+                : (quickAddFromKasir ? "Produk Belum Terdaftar" : "Tambah Barang Baru");
+        tvSheetTitle.setText(sheetTitle);
+
+        renderSaleTypeMode.run();
         syncExpiryField.run();
         syncPhotoPreview.run();
 
-        String dialogTitle = existing != null
-                ? "Ubah Barang"
-                : (quickAddFromKasir ? "Produk Belum Terdaftar" : "Tambah Barang Baru");
-
-        Dialog dialog = new MaterialAlertDialogBuilder(ctx)
-                .setTitle(dialogTitle)
-                .setView(form)
-                .setNegativeButton(R.string.action_cancel, null)
-                .create();
-        dialog.setOnDismissListener(d -> {
+        sheet.setOnDismissListener(d -> {
             photoBridge.clearPendingPhotoCallback();
             if (onDismiss != null) onDismiss.run();
         });
@@ -431,41 +609,106 @@ public final class ProductFormDialogHelper {
         final boolean[] savingProduct = {false};
         View.OnClickListener handleSave = v -> {
             if (savingProduct[0]) return;
-            boolean addMore = !quickAddFromKasir && (v.getId() == R.id.btnFormSaveAndAddMore);
+            boolean addMore = !quickAddFromKasir && existing == null && (v.getId() == R.id.btnFormSaveAndAddMore);
             StoreEntity store = viewModel.getStoreValue();
             UserEntity user = viewModel.getUserValue();
             if (store == null || user == null) return;
 
             try {
-                List<InventoryRepository.ProductUnitDraft> drafts = new ArrayList<>();
-                for (ExtraUnitRow row : extraRows) {
-                    String uName = row.etUnitName.getText().toString().trim();
-                    String convStr = row.etConv.getText().toString().trim();
-                    String priceStr = row.etPrice.getText().toString().trim();
-                    if (uName.isEmpty() && convStr.isEmpty() && priceStr.isEmpty()) continue;
-                    drafts.add(new InventoryRepository.ProductUnitDraft(
-                            row.unitId, uName, (int) parseRawLong(convStr), parseRawLong(priceStr)));
-                }
-
                 final String prodName = readText(etName);
                 final String prodBarcode = readText(etBarcode);
                 final String prodCategory = readText(etCategory);
-                final String prodBaseUnit = readText(etBaseUnit);
-                final long prodCost = parseLongOrZero(etCost);
-                final long prodSell = parseLongOrZero(etSell);
-                final int prodStock = (int) parseLongOrZero(etStock);
-                final int prodMinStock = (int) parseLongOrZero(etMinStock);
+                final String prodBaseUnit;
+                final long prodCost;
+                final long prodSell;
+                final int prodStock;
+                final int prodMinStock;
+                final List<InventoryRepository.ProductUnitDraft> drafts = new ArrayList<>();
+
+                if (bulkMode[0]) {
+                    long costKg = parseLongOrZero(etBulkCostKg);
+                    long sellKg = parseLongOrZero(etBulkSellKg);
+                    long quarterPrice = parseLongOrZero(etBulkQuarterPrice);
+                    long halfPrice = parseLongOrZero(etBulkHalfPrice);
+
+                    if (sellKg <= 0L) {
+                        etBulkSellKg.setError("Isi harga jual per 1 Kg");
+                        etBulkSellKg.requestFocus();
+                        return;
+                    }
+                    etBulkSellKg.setError(null);
+                    if (quarterPrice <= 0L) {
+                        etBulkQuarterPrice.setError("Isi harga 1/4 kg");
+                        etBulkQuarterPrice.requestFocus();
+                        return;
+                    }
+                    etBulkQuarterPrice.setError(null);
+                    if (halfPrice <= 0L) {
+                        etBulkHalfPrice.setError("Isi harga 1/2 kg");
+                        etBulkHalfPrice.requestFocus();
+                        return;
+                    }
+                    etBulkHalfPrice.setError(null);
+
+                    try {
+                        prodStock = parseKgToQuarterUnits(readText(etBulkStockKg));
+                        etBulkStockKg.setError(null);
+                    } catch (IllegalArgumentException ex) {
+                        etBulkStockKg.setError(ex.getMessage());
+                        etBulkStockKg.requestFocus();
+                        return;
+                    }
+                    try {
+                        prodMinStock = parseKgToQuarterUnits(readText(etBulkMinStockKg));
+                        etBulkMinStockKg.setError(null);
+                    } catch (IllegalArgumentException ex) {
+                        etBulkMinStockKg.setError(ex.getMessage());
+                        etBulkMinStockKg.requestFocus();
+                        return;
+                    }
+
+                    if (quickAddFromKasir && prodStock < 1) {
+                        Toast.makeText(ctx,
+                                "Jumlah stok minimal 0,25 kg agar bisa masuk ke keranjang.",
+                                Toast.LENGTH_LONG).show();
+                        etBulkStockKg.requestFocus();
+                        return;
+                    }
+
+                    prodBaseUnit = "1/4 kg";
+                    prodCost = Math.round(costKg / 4.0);
+                    prodSell = quarterPrice;
+                    drafts.add(new InventoryRepository.ProductUnitDraft(existingHalfUnitId, "1/2 kg", 2, halfPrice));
+                    drafts.add(new InventoryRepository.ProductUnitDraft(existingKgUnitId, "Kg", 4, sellKg));
+                } else {
+                    for (ExtraUnitRow row : extraRows) {
+                        String uName = row.etUnitName.getText().toString().trim();
+                        String convStr = row.etConv.getText().toString().trim();
+                        String priceStr = row.etPrice.getText().toString().trim();
+                        if (uName.isEmpty() && convStr.isEmpty() && priceStr.isEmpty()) continue;
+                        drafts.add(new InventoryRepository.ProductUnitDraft(
+                                row.unitId, uName, (int) parseRawLong(convStr), parseRawLong(priceStr)));
+                    }
+                    prodBaseUnit = readText(etBaseUnit);
+                    prodCost = parseLongOrZero(etCost);
+                    prodSell = parseLongOrZero(etSell);
+                    prodStock = (int) parseLongOrZero(etStock);
+                    prodMinStock = (int) parseLongOrZero(etMinStock);
+
+                    if (quickAddFromKasir && prodStock < 1) {
+                        Toast.makeText(ctx,
+                                "Jumlah stok minimal 1 agar langsung masuk ke keranjang.",
+                                Toast.LENGTH_LONG).show();
+                        etStock.requestFocus();
+                        return;
+                    }
+                }
+
                 final String prodExpiry = selectedExpiryIso[0];
                 final Uri pickedUriSnapshot = pendingPickedPhotoUri[0];
                 final String existingPathSnapshot = existingPhotoPath[0];
                 final boolean removedSnapshot = photoRemoved[0];
                 final Context appContext = ctx.getApplicationContext();
-
-                if (quickAddFromKasir && prodStock < 1) {
-                    Toast.makeText(ctx, "Jumlah stok minimal 1 agar langsung masuk ke keranjang.", Toast.LENGTH_LONG).show();
-                    etStock.requestFocus();
-                    return;
-                }
 
                 savingProduct[0] = true;
                 btnSaveAddMore.setEnabled(false);
@@ -514,6 +757,8 @@ public final class ProductFormDialogHelper {
                                 pendingPickedPhotoUri[0] = null;
                                 photoRemoved[0] = false;
                                 selectedExpiryIso[0] = null;
+                                userTouchedQuarter[0] = false;
+                                userTouchedHalf[0] = false;
                                 syncPhotoPreview.run();
                                 syncExpiryField.run();
                                 etName.setText("");
@@ -521,11 +766,19 @@ public final class ProductFormDialogHelper {
                                 etCost.setText("");
                                 etSell.setText("");
                                 etStock.setText("1");
+                                updatingBulkPrices[0] = true;
+                                etBulkCostKg.setText("");
+                                etBulkSellKg.setText("");
+                                etBulkQuarterPrice.setText("");
+                                etBulkHalfPrice.setText("");
+                                etBulkStockKg.setText("10");
+                                etBulkMinStockKg.setText("2");
+                                updatingBulkPrices[0] = false;
                                 containerExtra.removeAllViews();
                                 extraRows.clear();
                                 etName.requestFocus();
                             } else {
-                                dialog.dismiss();
+                                sheet.dismiss();
                             }
                         });
                     } catch (Exception e) {
@@ -548,11 +801,16 @@ public final class ProductFormDialogHelper {
 
         btnSaveAddMore.setOnClickListener(handleSave);
         btnSaveFinish.setOnClickListener(handleSave);
-        dialog.show();
+
+        sheet.show();
+        BottomSheetBehavior<?> behavior = sheet.getBehavior();
+        behavior.setSkipCollapsed(true);
+        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+
         if (quickAddFromKasir) {
             etName.requestFocus();
         }
-        return dialog;
+        return sheet;
     }
 
     private static void addExtraUnitRow(
@@ -622,70 +880,6 @@ public final class ProductFormDialogHelper {
         rows.add(new ExtraUnitRow(unitId, etName, etConv, etPrice));
     }
 
-    private interface BulkQuarterApplyCallback {
-        void onApply(@NonNull BulkQuarterSpec spec);
-    }
-
-    private static void showBulkQuarterPresetDialog(
-            @NonNull Context ctx,
-            int defaultStockKg,
-            @NonNull BulkQuarterApplyCallback callback) {
-        View view = LayoutInflater.from(ctx).inflate(R.layout.dialog_bulk_quarter_preset, null, false);
-        TextInputEditText etCostKg = view.findViewById(R.id.etBulkCostPerKg);
-        TextInputEditText etSellKg = view.findViewById(R.id.etBulkSellPerKg);
-        TextInputEditText etStockKg = view.findViewById(R.id.etBulkStockKg);
-        TextView tvPreview = view.findViewById(R.id.tvBulkPresetPreview);
-
-        etStockKg.setText(String.valueOf(Math.max(1, defaultStockKg)));
-
-        Runnable updatePreview = () -> {
-            long costKg = parseLongOrZero(etCostKg);
-            long sellKg = parseLongOrZero(etSellKg);
-            int stockKg = (int) Math.min(Integer.MAX_VALUE / 4, Math.max(0L, parseLongOrZero(etStockKg)));
-            BulkQuarterSpec spec = calculateBulkQuarterSpec(costKg, sellKg, stockKg);
-            tvPreview.setText("Otomatis diisi ke form:\n"
-                    + "• Satuan dasar 1/4 kg: modal " + CurrencyFormatter.formatRupiah(spec.costPerQuarter)
-                    + " · jual " + CurrencyFormatter.formatRupiah(spec.sellPerQuarter) + "\n"
-                    + "• Satuan 1/2 kg (isi 2): " + CurrencyFormatter.formatRupiah(spec.sellPerHalf) + "\n"
-                    + "• Satuan Kg (isi 4): " + CurrencyFormatter.formatRupiah(spec.sellPerKg) + "\n"
-                    + "• Stok: " + spec.stockQuarters + " x 1/4 kg (" + stockKg + " Kg)\n\n"
-                    + "Harga eceran tetap bisa diubah manual setelah diterapkan.");
-        };
-
-        TextWatcher watcher = new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(Editable s) { updatePreview.run(); }
-        };
-        etCostKg.addTextChangedListener(watcher);
-        etSellKg.addTextChangedListener(watcher);
-        etStockKg.addTextChangedListener(watcher);
-        updatePreview.run();
-
-        androidx.appcompat.app.AlertDialog presetDialog = new MaterialAlertDialogBuilder(ctx)
-                .setTitle("Atur Cepat Barang Curah")
-                .setView(view)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton("Terapkan", null)
-                .create();
-        presetDialog.setOnShowListener(d -> presetDialog
-                .getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(btn -> {
-                    long costKg = parseLongOrZero(etCostKg);
-                    long sellKg = parseLongOrZero(etSellKg);
-                    int stockKg = (int) Math.min(Integer.MAX_VALUE / 4, Math.max(0L, parseLongOrZero(etStockKg)));
-                    if (sellKg <= 0L) {
-                        etSellKg.setError("Isi harga jual per 1 Kg");
-                        etSellKg.requestFocus();
-                        return;
-                    }
-                    etSellKg.setError(null);
-                    callback.onApply(calculateBulkQuarterSpec(costKg, sellKg, stockKg));
-                    presetDialog.dismiss();
-                }));
-        presetDialog.show();
-    }
-
     @NonNull
     private static String readText(@Nullable TextInputEditText et) {
         return et != null && et.getText() != null ? et.getText().toString().trim() : "";
@@ -698,6 +892,11 @@ public final class ProductFormDialogHelper {
     private static long parseRawLong(@NonNull String raw) {
         Long val = CurrencyFormatter.parseRupiah(raw);
         return val == null ? 0L : val;
+    }
+
+    private abstract static class SimpleWatcher implements TextWatcher {
+        @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+        @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
     }
 
     private static final class ExtraUnitRow {

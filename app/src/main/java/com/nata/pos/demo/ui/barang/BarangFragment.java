@@ -45,6 +45,7 @@ import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.KulakanFormatter;
 import com.nata.pos.core.util.CsvParser;
 import com.nata.pos.core.util.ProductWorkbook;
+import com.nata.pos.core.util.UnitConverter;
 import java.io.BufferedInputStream;
 import com.nata.pos.core.util.CurrencyFormatter;
 import com.nata.pos.demo.PosAppViewModel;
@@ -99,6 +100,7 @@ public class BarangFragment extends Fragment {
     private boolean isImportingCsv = false;
     private boolean isSeedingSample = false;
     @Nullable private Dialog activeDialog;
+    @Nullable private Dialog activeConfirmDialog;
     @Nullable private BottomSheetDialog activeSheet;
     @Nullable private ProductFormDialogHelper.PhotoPickCallback pendingPhotoPickCallback;
 
@@ -359,18 +361,18 @@ public class BarangFragment extends Fragment {
                 if (progressLoading != null) progressLoading.setVisibility(View.GONE);
                 styleTriageCards(fEmpty, fLowOnly, fExp, fTotalActive);
                 tvSummaryCount.setText(fTotalActive + " produk aktif · " + fNeedRestock + " perlu kulakan"
-                        + (fArchived > 0 ? " · " + fArchived + " arsip" : ""));
+                        + (fArchived > 0 ? " · " + fArchived + " terhapus" : ""));
                 btnKulakan.setText(fNeedRestock > 0 ? "Kulakan (" + fNeedRestock + ")" : "Kulakan");
 
                 boolean showArchBar = fArchived > 0 || mode == FilterMode.ARCHIVED;
                 panelArchiveBar.setVisibility(showArchBar ? View.VISIBLE : View.GONE);
                 if (showArchBar) {
                     tvArchiveHint.setText(mode == FilterMode.ARCHIVED
-                            ? "Menampilkan barang yang diarsipkan (disembunyikan dari Kasir)"
-                            : fArchived + " barang diarsipkan");
+                            ? "Menampilkan barang terhapus (tidak tampil di Kasir)"
+                            : fArchived + " barang terhapus");
                     btnToggleArchive.setText(mode == FilterMode.ARCHIVED
                             ? "Kembali ke aktif"
-                            : "Lihat arsip (" + fArchived + ")");
+                            : "Barang terhapus (" + fArchived + ")");
                 }
 
                 adapter.submitList(result);
@@ -386,7 +388,7 @@ public class BarangFragment extends Fragment {
                     else if (mode == FilterMode.EMPTY) tvEmpty.setText("Tidak ada barang yang habis saat ini.");
                     else if (mode == FilterMode.LOW_STOCK) tvEmpty.setText("Semua stok barang di atas batas minimum.");
                     else if (mode == FilterMode.EXPIRED) tvEmpty.setText("Tidak ada produk mendekati atau lewat kedaluwarsa.");
-                    else if (mode == FilterMode.ARCHIVED) tvEmpty.setText("Belum ada barang yang diarsipkan.");
+                    else if (mode == FilterMode.ARCHIVED) tvEmpty.setText("Belum ada barang terhapus.");
                     else tvEmpty.setText("Belum ada barang di katalog.");
                 }
             });
@@ -585,7 +587,7 @@ public class BarangFragment extends Fragment {
         });
     }
 
-    /** Form Tambah / Edit Barang dengan pemilih foto opsional & kalender kedaluwarsa. */
+    /** Form Tambah / Edit Barang dengan pemilih foto opsional, kalender kedaluwarsa, dan aksi hapus. */
     private void showProductFormDialog(@Nullable ProductWithUnits existing) {
         if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
         final Dialog[] ref = new Dialog[1];
@@ -597,6 +599,7 @@ public class BarangFragment extends Fragment {
                 existing,
                 (saved, addMore) -> Toast.makeText(
                         requireContext(), "Barang berhasil disimpan.", Toast.LENGTH_SHORT).show(),
+                (item, dismissForm) -> confirmDeleteOrRestore(item, dismissForm),
                 () -> {
                     if (activeDialog == ref[0]) activeDialog = null;
                 });
@@ -811,6 +814,7 @@ public class BarangFragment extends Fragment {
             chipQtyPresets.addView(chip);
         }
 
+        final boolean isBulk = item.isBulkQuarterKg();
         Runnable updateDelta = () -> {
             int qty = (int) parseLongOrZero(etQty);
             int conv = selectedUnit[0] != null ? selectedUnit[0].conversionQty : 1;
@@ -818,8 +822,18 @@ public class BarangFragment extends Fragment {
             int oldStock = item.product.stockQty;
             int nextStock = isReturn[0] ? (oldStock - deltaBase) : (oldStock + deltaBase);
             String sign = isReturn[0] ? "-" : "+";
-            tvDeltaPreview.setText("Pratinjau stok: " + oldStock + " " + item.product.baseUnit
-                    + " (" + sign + deltaBase + ") → " + nextStock + " " + item.product.baseUnit);
+            if (isBulk) {
+                String oldLabel = UnitConverter.formatQuarterKgWeight(oldStock);
+                String deltaLabel = UnitConverter.formatQuarterKgWeight(deltaBase);
+                String nextLabel = nextStock < 0
+                        ? ("-" + UnitConverter.formatQuarterKgWeight(Math.abs(nextStock)))
+                        : UnitConverter.formatQuarterKgWeight(nextStock);
+                tvDeltaPreview.setText("Pratinjau stok: " + oldLabel
+                        + " (" + sign + deltaLabel + ") → " + nextLabel);
+            } else {
+                tvDeltaPreview.setText("Pratinjau stok: " + oldStock + " " + item.product.baseUnit
+                        + " (" + sign + deltaBase + ") → " + nextStock + " " + item.product.baseUnit);
+            }
             if (isReturn[0]) {
                 tvDeltaPreview.setBackgroundResource(R.drawable.bg_badge_danger);
                 tvDeltaPreview.setTextColor(requireContext().getColor(R.color.dokan_danger_on_bg));
@@ -856,16 +870,33 @@ public class BarangFragment extends Fragment {
             updateDelta.run();
         };
 
+        int defaultUnitIdx = 0;
+        if (isBulk) {
+            for (int i = 0; i < item.units.size(); i++) {
+                if (item.units.get(i).conversionQty == 4) {
+                    defaultUnitIdx = i;
+                    break;
+                }
+            }
+        }
         for (int i = 0; i < item.units.size(); i++) {
             ProductUnitEntity u = item.units.get(i);
-            Chip chip = KasaUiHelper.createFilterChip(
-                    requireContext(), u.unitName + " (x" + u.conversionQty + ")", i == 0);
+            String chipLabel;
+            if (isBulk) {
+                chipLabel = (u.conversionQty == 4 && "Kg".equalsIgnoreCase(u.unitName.trim()))
+                        ? "1 Kg"
+                        : u.unitName;
+            } else {
+                chipLabel = u.unitName + " (x" + u.conversionQty + ")";
+            }
+            boolean checked = (i == defaultUnitIdx);
+            Chip chip = KasaUiHelper.createFilterChip(requireContext(), chipLabel, checked);
             chip.setOnClickListener(v -> {
                 selectedUnit[0] = u;
                 updateDelta.run();
             });
             chipUnits.addView(chip);
-            if (i == 0) {
+            if (checked) {
                 selectedUnit[0] = u;
             }
         }
@@ -938,19 +969,26 @@ public class BarangFragment extends Fragment {
     }
 
     private void toggleArchive(@NonNull ProductWithUnits item) {
+        confirmDeleteOrRestore(item, null);
+    }
+
+    private void confirmDeleteOrRestore(@NonNull ProductWithUnits item, @Nullable Runnable onSuccess) {
         StoreEntity store = viewModel.getStoreValue();
         if (store == null) return;
-        boolean currentlyArchived = item.product.isArchived;
+        boolean currentlyDeleted = item.product.isArchived;
 
+        if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) {
+            activeConfirmDialog.dismiss();
+        }
         Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(currentlyArchived ? "Tampilkan Lagi di Kasir?" : "Arsipkan Barang?")
-                .setMessage(currentlyArchived
+                .setTitle(currentlyDeleted ? "Pulihkan Barang?" : "Hapus Barang?")
+                .setMessage(currentlyDeleted
                         ? "Tampilkan kembali \"" + item.product.name + "\" ke daftar barang aktif dan Kasir?"
-                        : "Barang \"" + item.product.name + "\" akan disembunyikan dari Kasir. Riwayat penjualan lama tetap aman dan barcode dapat dipakai lagi.")
+                        : "Barang \"" + item.product.name + "\" akan dihapus dari daftar aktif dan Kasir. Riwayat transaksi lama tetap aman, barcode bebas dipakai ulang, dan Anda dapat memulihkannya kapan saja dari Barang Terhapus.")
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(currentlyArchived ? "Pulihkan" : "Arsipkan", (d, w) -> viewModel.runIo(() -> {
+                .setPositiveButton(currentlyDeleted ? "Pulihkan" : "Hapus", (d, w) -> viewModel.runIo(() -> {
                     try {
-                        if (currentlyArchived) {
+                        if (currentlyDeleted) {
                             viewModel.getInventoryRepo().restoreProduct(store.storeId, item.product.productId);
                         } else {
                             viewModel.getInventoryRepo().archiveProduct(store.storeId, item.product.productId);
@@ -958,8 +996,11 @@ public class BarangFragment extends Fragment {
                         viewModel.notifyDataChanged();
                         mainHandler.post(() -> {
                             if (!isAdded() || getView() == null) return;
+                            if (onSuccess != null) onSuccess.run();
                             Toast.makeText(requireContext(),
-                                    currentlyArchived ? "Barang berhasil dipulihkan." : "Barang diarsipkan.",
+                                    currentlyDeleted
+                                            ? "Barang berhasil dipulihkan."
+                                            : "Barang dihapus. Bisa dipulihkan di Barang Terhapus.",
                                     Toast.LENGTH_SHORT).show();
                         });
                     } catch (Exception e) {
@@ -970,7 +1011,10 @@ public class BarangFragment extends Fragment {
                     }
                 }))
                 .show();
-        trackDialog(dialog);
+        activeConfirmDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (activeConfirmDialog == dialog) activeConfirmDialog = null;
+        });
     }
 
     @Override
@@ -979,8 +1023,10 @@ public class BarangFragment extends Fragment {
         super.onDestroyView();
         mainHandler.removeCallbacks(searchDebounceRunnable);
         if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+        if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) activeConfirmDialog.dismiss();
         if (activeSheet != null && activeSheet.isShowing()) activeSheet.dismiss();
         activeDialog = null;
+        activeConfirmDialog = null;
         activeSheet = null;
         pendingPhotoPickCallback = null;
     }

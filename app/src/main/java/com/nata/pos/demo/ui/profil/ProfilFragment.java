@@ -58,6 +58,7 @@ import com.nata.pos.demo.MainActivity;
 import com.nata.pos.demo.PosAppViewModel;
 import com.nata.pos.demo.R;
 import com.nata.pos.demo.ui.auth.BiometricAuthHelper;
+import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
 import com.nata.pos.demo.ui.common.ReceiptPrinter;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.ReportPdfExporter;
@@ -1412,10 +1413,12 @@ public class ProfilFragment extends Fragment {
                     if (isRestoringOrResetting) return;
                     isRestoringOrResetting = true;
                     String pin = etPin.getText().toString().trim();
+                    final Context appContext = requireContext().getApplicationContext();
                     viewModel.runIo(() -> {
                         try {
                             LocalBackupService.BackupRestoreResult res = viewModel.getBackupService()
                                     .restoreBackupJson(rawJson, user.userId, user.role, pin);
+                            OnboardingTourPrefs.clearPending(appContext);
                             viewModel.setAppLockEnabledInMemory(true);
                             viewModel.onLoginSuccess(res.masterUser, res.store);
                             mainHandler.post(() -> {
@@ -1459,9 +1462,11 @@ public class ProfilFragment extends Fragment {
                     if (isRestoringOrResetting) return;
                     isRestoringOrResetting = true;
                     String pin = etPin.getText().toString().trim();
+                    final Context appContext = requireContext().getApplicationContext();
                     viewModel.runIo(() -> {
                         try {
                             viewModel.getBackupService().resetLocalStore(user.userId, user.role, pin);
+                            OnboardingTourPrefs.clearPending(appContext);
                             viewModel.onStoreResetCompleted();
                             mainHandler.post(() -> {
                                 isRestoringOrResetting = false;

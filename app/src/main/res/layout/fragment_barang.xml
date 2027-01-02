@@ -282,7 +282,7 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
-        <!-- Baris Toggle Arsip -->
+        <!-- Baris Toggle Barang Terhapus -->
         <LinearLayout
             android:id="@+id/panelBarangArchiveBar"
             android:layout_width="match_parent"
@@ -298,7 +298,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Barang diarsipkan (disembunyikan dari Kasir)"
+                android:text="Barang terhapus (tidak tampil di Kasir)"
                 android:textColor="@color/dokan_muted"
                 android:textSize="12sp" />
 
@@ -311,7 +311,7 @@
                 android:insetBottom="0dp"
                 android:minHeight="44dp"
                 android:paddingHorizontal="12dp"
-                android:text="Lihat arsip"
+                android:text="Barang terhapus"
                 android:textSize="12sp" />
         </LinearLayout>
 
