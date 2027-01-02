@@ -346,7 +346,7 @@
                             android:gravity="center"
                             android:maxLines="1"
                             android:textColor="@color/dokan_muted"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -460,7 +460,7 @@
                             android:gravity="center"
                             android:maxLines="1"
                             android:textColor="@color/dokan_muted"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -518,7 +518,7 @@
                             android:gravity="center"
                             android:maxLines="1"
                             android:textColor="@color/dokan_muted"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -576,12 +576,12 @@
                             android:gravity="center"
                             android:maxLines="1"
                             android:textColor="@color/dokan_muted"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Baris 3 Grid Launcher 3 Kolom: Backup & Plan (Lavender), Log Error (Slate), Panduan (Amber) -->
+            <!-- Baris 3 Grid Launcher 3 Kolom: Backup (Lavender), Log Error (Slate), Panduan (Amber) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -590,7 +590,7 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/menuBackupPlan"
+                    android:id="@+id/menuBackup"
                     style="@style/Widget.Dokan.Card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -630,7 +630,7 @@
                             android:fontFamily="@font/open_sans_semibold"
                             android:gravity="center"
                             android:maxLines="2"
-                            android:text="Backup &amp; Plan"
+                            android:text="Backup"
                             android:textColor="@color/dokan_text"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -690,7 +690,7 @@
                             android:gravity="center"
                             android:maxLines="1"
                             android:textColor="@color/dokan_success"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -875,69 +875,73 @@
                                 android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
-                        android:background="@color/dokan_border" />
+            <!-- Kartu Kebijakan Privasi -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/menuPrivacyPolicy"
+                style="@style/Widget.Dokan.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground">
 
-                    <!-- Akses Langsung Reset Toko (#29) -->
-                    <LinearLayout
-                        android:id="@+id/menuResetStore"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:minHeight="48dp"
-                        android:orientation="horizontal">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="56dp"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="10dp">
 
-                        <FrameLayout
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:background="@drawable/bg_badge_danger">
-
-                            <ImageView
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_gravity="center"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_reset"
-                                app:tint="@color/dokan_danger_on_bg" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:fontFamily="@font/open_sans_semibold"
-                                android:text="Reset Data Toko Lokal"
-                                android:textColor="@color/dokan_danger"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="Hapus data lokal dengan konfirmasi PIN 4 digit"
-                                android:textColor="@color/dokan_muted"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                    <FrameLayout
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/bg_dokan_pastel_slate">
 
                         <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_chevron_right"
-                            app:tint="@color/dokan_muted" />
+                            android:src="@drawable/ic_shield"
+                            app:tint="@color/dokan_pastel_slate_fg" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/open_sans_bold"
+                            android:text="Kebijakan Privasi"
+                            android:textColor="@color/dokan_text"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Data 100% lokal · Izin perangkat &amp; hapus data"
+                            android:textColor="@color/dokan_muted"
+                            android:textSize="12sp" />
                     </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="@color/dokan_muted" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

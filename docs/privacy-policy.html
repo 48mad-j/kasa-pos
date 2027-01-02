@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kebijakan Privasi - KASA POS</title>
+  <meta name="description" content="Kebijakan Privasi resmi aplikasi kasir offline KASA POS untuk Android. Seluruh data usaha tersimpan lokal di perangkat tanpa server cloud dan tanpa iklan.">
+  <link rel="icon" type="image/png" href="preview/kasa-logo.png">
+  <style>
+    :root {
+      --bg-canvas: #FAF8F5;
+      --bg-panel: #FFFFFF;
+      --bg-soft: #F3EFEA;
+      --border-subtle: #E4DFDA;
+      --border-control: #8F877F;
+      --ink-primary: #242321;
+      --ink-muted: #57524D;
+      --brand-accent: #A2392B;
+      --brand-accent-hover: #872D21;
+      --brand-soft: #FCECE6;
+      --brand-on-soft: #8A2D20;
+      --brand-on-fill: #FFFFFF;
+      --success-bg: #ECFDF3;
+      --success-ink: #166534;
+      --focus-ring: #C83200;
+      --radius-card: 14px;
+      --radius-btn: 10px;
+      --max-w: 1080px;
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #141210;
+      --bg-panel: #1E1B18;
+      --bg-soft: #292521;
+      --border-subtle: #3D3731;
+      --border-control: #8C8278;
+      --ink-primary: #F6F3EE;
+      --ink-muted: #C7BFB6;
+      --brand-accent: #FF8A54;
+      --brand-accent-hover: #FFA275;
+      --brand-soft: #3B2114;
+      --brand-on-soft: #FFD0B8;
+      --brand-on-fill: #141210;
+      --success-bg: #173022;
+      --success-ink: #86EFAC;
+      --focus-ring: #FF9C6E;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a[href], button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 16px;
+      top: -64px;
+      background: var(--brand-accent);
+      color: var(--brand-on-fill);
+      padding: 10px 16px;
+      border-radius: var(--radius-btn);
+      font-weight: 700;
+      text-decoration: none;
+      z-index: 100;
+    }
+
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    /* Header */
+    .site-header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--ink-primary);
+    }
+
+    .brand-lockup img {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-control);
+      background: var(--bg-panel);
+      color: var(--ink-primary);
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--bg-soft);
+    }
+
+    .ctrl-btn:active {
+      background: var(--brand-soft);
+      border-color: var(--brand-accent);
+    }
+
+    /* Main Shell */
+    .page-shell {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    /* Intro Hero */
+    .hero-block {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 20px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      background: var(--success-bg);
+      color: var(--success-ink);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-lead {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 1rem;
+      max-width: 68ch;
+    }
+
+    .meta-grid {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .meta-item {
+      background: var(--bg-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Table of Contents */
+    .toc-nav {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 18px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc-list a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .toc-list a:hover {
+      background: var(--bg-soft);
+      color: var(--ink-primary);
+    }
+
+    /* Policy Content Sections */
+    .policy-body {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .policy-section {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      scroll-margin-top: 84px;
+    }
+
+    .policy-section h2 {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+      line-height: 1.3;
+      color: var(--ink-primary);
+    }
+
+    .policy-section p {
+      margin: 0 0 12px;
+      color: var(--ink-primary);
+      max-width: 72ch;
+    }
+
+    .policy-section p:last-child {
+      margin-bottom: 0;
+    }
+
+    .policy-list {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 72ch;
+    }
+
+    .policy-list li {
+      color: var(--ink-primary);
+    }
+
+    /* Permissions Responsive Table -> Stacked Cards on Phone */
+    .perm-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 0.92rem;
+    }
+
+    .perm-table th,
+    .perm-table td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+    }
+
+    .perm-table th {
+      background: var(--bg-soft);
+      color: var(--ink-primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .perm-code {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      background: var(--bg-soft);
+      color: var(--brand-on-soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 679px) {
+      .perm-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      .perm-table,
+      .perm-table tbody,
+      .perm-table tr,
+      .perm-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .perm-table tr {
+        background: var(--bg-soft);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      .perm-table td {
+        border: 0;
+        padding: 4px 0;
+      }
+
+      .perm-table td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--ink-muted);
+        margin-bottom: 2px;
+      }
+    }
+
+    .callout-box {
+      margin-top: 12px;
+      background: var(--brand-soft);
+      color: var(--brand-on-soft);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.92rem;
+    }
+
+    .callout-box strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .inline-link {
+      color: var(--brand-accent);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      overflow-wrap: anywhere;
+    }
+
+    .inline-link:hover {
+      color: var(--brand-accent-hover);
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      padding: 20px 16px;
+    }
+
+    .footer-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      color: var(--brand-accent);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Tablet Breakpoint (>= 640px) */
+    @media (min-width: 640px) {
+      .header-inner {
+        padding: 14px 24px;
+      }
+
+      .page-shell {
+        padding: 28px 24px 64px;
+      }
+
+      .hero-block,
+      .policy-section {
+        padding: 26px;
+      }
+
+      .meta-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    /* Desktop Breakpoint (>= 960px) */
+    @media (min-width: 960px) {
+      .page-shell {
+        grid-template-columns: 260px minmax(0, 1fr);
+        align-items: start;
+        gap: 28px;
+      }
+
+      .hero-block {
+        grid-column: 1 / -1;
+      }
+
+      .toc-nav {
+        position: sticky;
+        top: 84px;
+      }
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#konten-utama">Lompat ke konten utama</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-lockup" href="#konten-utama">
+        <img src="preview/kasa-logo.png" alt="Logo KASA POS" width="36" height="36" fetchpriority="high">
+        <span>
+          <span class="brand-name">KASA POS</span>
+          <span class="brand-sub" data-lang="id">Kebijakan Privasi Aplikasi Android</span>
+          <span class="brand-sub" data-lang="en" hidden>Android App Privacy Policy</span>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" id="btnLangToggle" class="ctrl-btn" aria-pressed="false">English</button>
+        <button type="button" id="btnThemeToggle" class="ctrl-btn" aria-pressed="false">Mode Gelap</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="konten-utama" class="page-shell">
+    <!-- Bahasa Indonesia -->
+    <section id="atas" class="hero-block" data-lang="id">
+      <span class="status-pill">100% Offline Lokal · Tanpa Server Cloud · Tanpa Iklan</span>
+      <h1>Kebijakan Privasi KASA POS</h1>
+      <p class="hero-lead">
+        Dokumen ini menjelaskan bagaimana aplikasi kasir Android KASA POS memproses data usaha dan izin perangkat Anda. KASA POS dirancang agar seluruh data penjualan, stok barang, dan catatan kasbon tetap berada di perangkat Anda sendiri.
+      </p>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">Nama &amp; ID Paket Aplikasi</span>
+          <span class="meta-value">KASA POS (com.nata.pos.java.starter)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Penyimpanan Data</span>
+          <span class="meta-value">Lokal di perangkat (SQLite)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Tanggal Berlaku</span>
+          <span class="meta-value">2 Januari 2027</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- English Hero -->
+    <section class="hero-block" data-lang="en" hidden>
+      <span class="status-pill">100% Local Offline · No Cloud Servers · No Ads</span>
+      <h1>KASA POS Privacy Policy</h1>
+      <p class="hero-lead">
+        This Privacy Policy explains how the KASA POS Android point-of-sale application handles your store data and device permissions. KASA POS is built as an offline-first app so that sales records, inventory, and credit ledgers stay on your device.
+      </p>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">Application &amp; Package ID</span>
+          <span class="meta-value">KASA POS (com.nata.pos.java.starter)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Data Storage</span>
+          <span class="meta-value">On-device local storage (SQLite)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Effective Date</span>
+          <span class="meta-value">January 2, 2027</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sidebar Daftar Isi -->
+    <nav class="toc-nav" aria-label="Daftar isi kebijakan privasi">
+      <h2 class="toc-title" data-lang="id">Daftar Isi</h2>
+      <h2 class="toc-title" data-lang="en" hidden>Contents</h2>
+      <ul class="toc-list" data-lang="id">
+        <li><a href="#penyimpanan">1. Data &amp; Penyimpanan Lokal</a></li>
+        <li><a href="#izin">2. Izin Perangkat Android</a></li>
+        <li><a href="#keamanan">3. Keamanan Akses &amp; PIN</a></li>
+        <li><a href="#kontrol">4. Ekspor &amp; Penghapusan Data</a></li>
+        <li><a href="#pihak-ketiga">5. Pihak Ketiga &amp; Iklan</a></li>
+        <li><a href="#anak">6. Privasi Anak</a></li>
+        <li><a href="#kontak">7. Perubahan &amp; Kontak</a></li>
+      </ul>
+      <ul class="toc-list" data-lang="en" hidden>
+        <li><a href="#en-storage">1. Data &amp; Local Storage</a></li>
+        <li><a href="#en-permissions">2. Android Permissions</a></li>
+        <li><a href="#en-security">3. Local Security &amp; PIN</a></li>
+        <li><a href="#en-control">4. Export &amp; Data Deletion</a></li>
+        <li><a href="#en-third-party">5. Third-Party Services &amp; Ads</a></li>
+        <li><a href="#en-children">6. Children's Privacy</a></li>
+        <li><a href="#en-contact">7. Updates &amp; Developer Contact</a></li>
+      </ul>
+    </nav>
+
+    <!-- Isi Kebijakan: Bahasa Indonesia -->
+    <div class="policy-body" data-lang="id">
+      <article id="penyimpanan" class="policy-section">
+        <h2>1. Data yang Diproses dan Penyimpanan Lokal</h2>
+        <p>
+          KASA POS menyimpan seluruh data operasional toko secara langsung di database SQLite lokal di dalam penyimpanan internal perangkat Android Anda. Data tersebut mencakup:
+        </p>
+        <ul class="policy-list">
+          <li>Identitas toko (nama toko, alamat, nomor telepon, header/footer struk, serta gambar logo atau QRIS statis jika Anda menambahkannya).</li>
+          <li>Katalog barang (nama produk, barcode, kategori, satuan dasar dan multi-satuan, harga modal, harga jual, jumlah stok, tanggal kedaluwarsa, serta foto produk opsional).</li>
+          <li>Catatan transaksi penjualan, pembatalan transaksi (void), buku kasbon pelanggan, riwayat cicilan, dan riwayat perubahan stok/harga.</li>
+          <li>Pengaturan keamanan lokal aplikasi (PIN 4 digit dalam bentuk hash serta pertanyaan pemulihan PIN).</li>
+        </ul>
+        <div class="callout-box">
+          <strong>Tidak ada pengumpulan data ke server pengembang</strong>
+          KASA POS tidak memerlukan pembuatan akun online, tidak mengirim data bisnis ke server cloud pengembang, dan tidak menjual atau menyewakan data Anda kepada pihak ketiga.
+        </div>
+      </article>
+
+      <article id="izin" class="policy-section">
+        <h2>2. Izin Perangkat Android yang Digunakan</h2>
+        <p>
+          Aplikasi hanya meminta izin sistem Android yang dibutuhkan untuk menjalankan fitur kasir tertentu, dan seluruh pemrosesan dilakukan secara lokal pada perangkat Anda:
+        </p>
+        <table class="perm-table">
+          <thead>
+            <tr>
+              <th>Izin Perangkat</th>
+              <th>Tujuan Penggunaan</th>
+              <th>Sifat &amp; Penyimpanan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="Izin Perangkat">
+                <strong>Kamera</strong><br>
+                <span class="perm-code">android.permission.CAMERA</span>
+              </td>
+              <td data-label="Tujuan Penggunaan">Memindai barcode produk di layar kasir/barang dan mengambil foto produk, logo toko, atau gambar QRIS secara opsional.</td>
+              <td data-label="Sifat &amp; Penyimpanan">Opsional; diproses lokal di perangkat (CameraX &amp; ML Kit on-device). Foto tersimpan di folder internal aplikasi.</td>
+            </tr>
+            <tr>
+              <td data-label="Izin Perangkat">
+                <strong>Biometrik / Sidik Jari</strong><br>
+                <span class="perm-code">android.permission.USE_BIOMETRIC</span>
+              </td>
+              <td data-label="Tujuan Penggunaan">Membuka layar kunci aplikasi dengan sidik jari atau biometrik perangkat melalui Android BiometricPrompt.</td>
+              <td data-label="Sifat &amp; Penyimpanan">Opsional; sistem operasi Android menangani verifikasi penuh. Aplikasi tidak pernah membaca atau menyimpan data sidik jari Anda.</td>
+            </tr>
+            <tr>
+              <td data-label="Izin Perangkat">
+                <strong>Bluetooth</strong><br>
+                <span class="perm-code">BLUETOOTH / BLUETOOTH_CONNECT</span>
+              </td>
+              <td data-label="Tujuan Penggunaan">Menghubungkan perangkat ke printer thermal ESC/POS (58mm atau 80mm) untuk mencetak struk dan bukti kasbon.</td>
+              <td data-label="Sifat &amp; Penyimpanan">Opsional; hanya digunakan saat mencetak. Tidak digunakan untuk melacak lokasi.</td>
+            </tr>
+            <tr>
+              <td data-label="Izin Perangkat">
+                <strong>Pemilih Berkas Sistem</strong><br>
+                <span class="perm-code">Storage Access Framework &amp; FileProvider</span>
+              </td>
+              <td data-label="Tujuan Penggunaan">Mengekspor dan memulihkan file backup JSON lokal, mengimpor katalog Excel (.xlsx) atau CSV, memilih gambar galeri, serta membagikan struk atau laporan PDF.</td>
+              <td data-label="Sifat &amp; Penyimpanan">Hanya aktif pada file yang Anda pilih sendiri secara eksplisit.</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article id="keamanan" class="policy-section">
+        <h2>3. Keamanan Akses dan Penyimpanan Lokal</h2>
+        <p>
+          Kami menerapkan langkah keamanan lokal untuk membantu melindungi catatan kasir di perangkat Anda:
+        </p>
+        <ul class="policy-list">
+          <li>PIN 4 digit dan jawaban pertanyaan pemulihan disimpan dalam bentuk hash kriptografi SHA-256 dengan salt acak, bukan teks polos.</li>
+          <li>Percobaan PIN salah 5 kali berturut-turut mengunci keypad sementara selama 30 detik.</li>
+          <li>Cadangan otomatis sistem Android dinonaktifkan pada manifest aplikasi (<code>android:allowBackup="false"</code>) agar database toko tidak tersalin otomatis ke cloud tanpa perintah Anda.</li>
+          <li>Keamanan fisik perangkat, kunci layar Android, serta penyimpanan file backup JSON yang Anda ekspor berada di bawah kendali dan tanggung jawab Anda.</li>
+        </ul>
+      </article>
+
+      <article id="kontrol" class="policy-section">
+        <h2>4. Ekspor Cadangan dan Penghapusan Data</h2>
+        <p>
+          Karena seluruh data tersimpan di perangkat Anda, Anda memiliki kendali penuh untuk memindahkan atau menghapus data kapan saja tanpa perlu menghubungi pengembang:
+        </p>
+        <ul class="policy-list">
+          <li><strong>Ekspor &amp; Pulihkan Data:</strong> Gunakan menu <em>Profil &gt; Backup</em> untuk membuat atau memulihkan file cadangan JSON lokal secara manual.</li>
+          <li><strong>Hapus Seluruh Data dari Dalam Aplikasi:</strong> Gunakan menu <em>Profil &gt; Backup &gt; Reset Data Toko Lokal</em> dan masukkan PIN 4 digit untuk menghapus seluruh produk, transaksi, kasbon, foto lokal, dan pengaturan toko.</li>
+          <li><strong>Hapus Instalasi Aplikasi:</strong> Menghapus instalasi KASA POS dari pengaturan Android akan menghapus seluruh database internal dan file media lokal milik aplikasi.</li>
+        </ul>
+      </article>
+
+      <article id="pihak-ketiga" class="policy-section">
+        <h2>5. Layanan Pihak Ketiga, Analitik, dan Iklan</h2>
+        <p>
+          KASA POS tidak memuat jaringan iklan, tidak memasang SDK analitik pelacakan pengguna, dan tidak mengumpulkan pengenal iklan perangkat (Advertising ID).
+        </p>
+        <p>
+          Fitur pemindaian barcode menggunakan Google ML Kit Barcode Scanning yang berjalan secara lokal (on-device). Apabila Anda memilih fitur bagikan untuk mengirim struk, bukti kasbon, file backup JSON, atau laporan PDF ke aplikasi lain seperti WhatsApp atau email, penanganan file tersebut mengikuti kebijakan privasi aplikasi tujuan yang Anda gunakan.
+        </p>
+      </article>
+
+      <article id="anak" class="policy-section">
+        <h2>6. Privasi Anak</h2>
+        <p>
+          KASA POS ditujukan bagi pengelola warung, toko, dan usaha ritel, bukan untuk anak di bawah usia 13 tahun. Aplikasi ini tidak mengumpulkan data pribadi dari anak-anak maupun pengguna lainnya ke server eksternal.
+        </p>
+      </article>
+
+      <article id="kontak" class="policy-section">
+        <h2>7. Perubahan Kebijakan dan Kontak Pengembang</h2>
+        <p>
+          Apabila terdapat perubahan pada cara aplikasi memproses izin atau data lokal di versi mendatang, pembaruan Kebijakan Privasi akan diterbitkan pada halaman ini disertai tanggal berlaku terbaru.
+        </p>
+        <p>
+          Untuk pertanyaan, saran, atau laporan terkait privasi aplikasi KASA POS, silakan hubungi pengembang melalui repositori proyek resmi:
+          <a class="inline-link" href="https://github.com/48mad-j/kasa-pos/issues" rel="noopener noreferrer">github.com/48mad-j/kasa-pos/issues</a>.
+        </p>
+      </article>
+    </div>
+
+    <!-- Policy Content: English -->
+    <div class="policy-body" data-lang="en" hidden>
+      <article id="en-storage" class="policy-section">
+        <h2>1. Data Processed and Local Storage</h2>
+        <p>
+          KASA POS stores all business records locally inside your Android device's internal SQLite database. These records include:
+        </p>
+        <ul class="policy-list">
+          <li>Store details (store name, address, phone number, receipt header/footer, and optional store logo or static QRIS image).</li>
+          <li>Product catalog (product names, barcodes, categories, base and multi-unit pricing, cost/sell prices, stock quantities, expiry dates, and optional product photos).</li>
+          <li>Sales transactions, void records, customer credit (kasbon) balances, payment history, and stock/price audit logs.</li>
+          <li>Local app security settings (salted SHA-256 hash of your 4-digit PIN and offline recovery answer).</li>
+        </ul>
+        <div class="callout-box">
+          <strong>No developer cloud collection</strong>
+          KASA POS requires no online account, does not upload store records to developer servers, and does not sell or share user data with third parties.
+        </div>
+      </article>
+
+      <article id="en-permissions" class="policy-section">
+        <h2>2. Android Device Permissions</h2>
+        <p>
+          The app only requests Android permissions required for optional point-of-sale features, with processing performed locally on your device:
+        </p>
+        <table class="perm-table">
+          <thead>
+            <tr>
+              <th>Permission</th>
+              <th>Purpose</th>
+              <th>Behavior &amp; Storage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="Permission">
+                <strong>Camera</strong><br>
+                <span class="perm-code">android.permission.CAMERA</span>
+              </td>
+              <td data-label="Purpose">Scanning product barcodes and optionally capturing product photos, store logos, or static QRIS images.</td>
+              <td data-label="Behavior &amp; Storage">Optional; processed on-device via CameraX and ML Kit Barcode Scanning. Saved images stay in app-private local storage.</td>
+            </tr>
+            <tr>
+              <td data-label="Permission">
+                <strong>Biometric / Fingerprint</strong><br>
+                <span class="perm-code">android.permission.USE_BIOMETRIC</span>
+              </td>
+              <td data-label="Purpose">Optional app unlock using your device's fingerprint or biometric prompt via Android BiometricPrompt.</td>
+              <td data-label="Behavior &amp; Storage">Optional; handled directly by Android OS. KASA POS never accesses or stores raw biometric templates.</td>
+            </tr>
+            <tr>
+              <td data-label="Permission">
+                <strong>Bluetooth</strong><br>
+                <span class="perm-code">BLUETOOTH / BLUETOOTH_CONNECT</span>
+              </td>
+              <td data-label="Purpose">Connecting optionally to ESC/POS thermal receipt printers (58mm or 80mm) to print receipts and credit proofs.</td>
+              <td data-label="Behavior &amp; Storage">Optional; used only for thermal printing. Not used for location tracking.</td>
+            </tr>
+            <tr>
+              <td data-label="Permission">
+                <strong>System File Picker</strong><br>
+                <span class="perm-code">Storage Access Framework &amp; FileProvider</span>
+              </td>
+              <td data-label="Purpose">Exporting or restoring local JSON backups, importing Excel (.xlsx) or CSV catalogs, picking gallery photos, and sharing receipts or PDF reports.</td>
+              <td data-label="Behavior &amp; Storage">Triggered only on files you explicitly select.</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article id="en-security" class="policy-section">
+        <h2>3. Local Security and PIN Protection</h2>
+        <p>
+          KASA POS applies local safeguards to protect your store ledger on the device:
+        </p>
+        <ul class="policy-list">
+          <li>Your 4-digit PIN and offline recovery answer are stored locally as salted SHA-256 hashes rather than plain text.</li>
+          <li>Five consecutive incorrect PIN attempts lock the keypad for 30 seconds.</li>
+          <li>Automatic Android cloud backup is disabled (<code>android:allowBackup="false"</code>) so store databases are not backed up to external clouds without your action.</li>
+          <li>Physical device security, screen lock, and any JSON backup files you export remain under your control.</li>
+        </ul>
+      </article>
+
+      <article id="en-control" class="policy-section">
+        <h2>4. Backup Export and Data Deletion</h2>
+        <p>
+          Because all data lives on your device, you can export or permanently erase your records at any time directly inside the app:
+        </p>
+        <ul class="policy-list">
+          <li><strong>Export &amp; Restore:</strong> Open <em>Profil &gt; Backup</em> to create or restore local JSON backups manually.</li>
+          <li><strong>Erase All Local Store Data:</strong> Open <em>Profil &gt; Backup &gt; Reset Data Toko Lokal</em> and confirm with your 4-digit PIN to permanently delete products, transactions, credit records, local images, and store settings.</li>
+          <li><strong>Uninstall:</strong> Uninstalling KASA POS removes the app's internal SQLite database and private media directory from Android.</li>
+        </ul>
+      </article>
+
+      <article id="en-third-party" class="policy-section">
+        <h2>5. Third-Party Services, Analytics, and Advertising</h2>
+        <p>
+          KASA POS contains no advertising SDKs, no behavioral analytics trackers, and does not collect the Android Advertising ID.
+        </p>
+        <p>
+          Barcode scanning runs on-device via Google ML Kit Barcode Scanning. When you explicitly share receipts, backup files, or PDF reports to external apps such as WhatsApp or email, those external apps process the shared file under their own privacy policies.
+        </p>
+      </article>
+
+      <article id="en-children" class="policy-section">
+        <h2>6. Children's Privacy</h2>
+        <p>
+          KASA POS is intended for retail shop operators and is not directed to children under 13. The app does not collect personal information from children or any other users on external servers.
+        </p>
+      </article>
+
+      <article id="en-contact" class="policy-section">
+        <h2>7. Policy Updates and Developer Contact</h2>
+        <p>
+          Any future changes to how KASA POS handles permissions or local data will be posted on this page with an updated effective date.
+        </p>
+        <p>
+          For privacy questions or inquiries, contact the developer through the official repository:
+          <a class="inline-link" href="https://github.com/48mad-j/kasa-pos/issues" rel="noopener noreferrer">github.com/48mad-j/kasa-pos/issues</a>.
+        </p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span data-lang="id">KASA POS · Aplikasi Kasir Offline Android · Berlaku 2 Januari 2027</span>
+      <span data-lang="en" hidden>KASA POS · Offline Android Point of Sale · Effective January 2, 2027</span>
+      <div class="footer-links">
+        <a href="preview/index.html" data-lang="id">Pratinjau Antarmuka</a>
+        <a href="preview/index.html" data-lang="en" hidden>Interface Preview</a>
+        <a href="https://github.com/48mad-j/kasa-pos" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const btnLang = document.getElementById("btnLangToggle");
+      const btnTheme = document.getElementById("btnThemeToggle");
+      let currentLang = "id";
+      let currentTheme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+
+      function applyTheme() {
+        root.setAttribute("data-theme", currentTheme);
+        const isDark = currentTheme === "dark";
+        btnTheme.setAttribute("aria-pressed", String(isDark));
+        if (currentLang === "en") {
+          btnTheme.textContent = isDark ? "Light Mode" : "Dark Mode";
+        } else {
+          btnTheme.textContent = isDark ? "Mode Terang" : "Mode Gelap";
+        }
+      }
+
+      function applyLang() {
+        root.setAttribute("lang", currentLang);
+        const isEn = currentLang === "en";
+        document.title = isEn ? "Privacy Policy - KASA POS" : "Kebijakan Privasi - KASA POS";
+        btnLang.textContent = isEn ? "Indonesia" : "English";
+        btnLang.setAttribute("aria-pressed", String(isEn));
+        document.querySelectorAll("[data-lang]").forEach((el) => {
+          el.hidden = el.getAttribute("data-lang") !== currentLang;
+        });
+        applyTheme();
+      }
+
+      btnLang.addEventListener("click", () => {
+        currentLang = currentLang === "id" ? "en" : "id";
+        applyLang();
+      });
+
+      btnTheme.addEventListener("click", () => {
+        currentTheme = currentTheme === "dark" ? "light" : "dark";
+        applyTheme();
+      });
+
+      applyLang();
+    })();
+  </script>
+</body>
+</html>

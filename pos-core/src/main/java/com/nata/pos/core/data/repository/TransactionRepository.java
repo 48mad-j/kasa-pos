@@ -3,7 +3,6 @@ package com.nata.pos.core.data.repository;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.Gson;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.PosDatabase;
 import com.nata.pos.core.data.local.entity.KasbonPaymentEntity;
@@ -11,7 +10,6 @@ import com.nata.pos.core.data.local.entity.KasbonRecordEntity;
 import com.nata.pos.core.data.local.entity.ProductEntity;
 import com.nata.pos.core.data.local.entity.StockPriceLogEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.core.data.local.entity.TransactionItemEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
@@ -41,7 +39,6 @@ public class TransactionRepository {
     private final PosDatabase db;
     private final TimeProvider timeProvider;
     private final ZoneId zoneId;
-    private final Gson gson = new Gson();
 
     public TransactionRepository(@NonNull PosDatabase db) {
         this(db, TimeProvider.system(), ZoneId.systemDefault());
@@ -298,19 +295,10 @@ public class TransactionRepository {
                                 + ") sehingga tidak dapat di-VOID langsung.");
             }
 
-            StoreEntity store = db.storeDao().getById(trx.storeId);
-            boolean isPro = store != null && PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
 
             db.transactionDao().markVoid(trx.trxId, cleanReason, actor.userId, nowIso, syncStatus);
-
-            if (isPro) {
-                TransactionEntity updatedTrx = db.transactionDao().getById(trx.trxId);
-                if (updatedTrx != null) {
-                    enqueueSync("transactions", updatedTrx.trxId, PosConstants.SyncOperation.UPSERT, updatedTrx, nowIso);
-                }
-            }
 
             List<TransactionItemEntity> items = db.transactionDao().getItemsForTransaction(trx.trxId);
             Set<String> itemProductIds = new LinkedHashSet<>();
@@ -323,9 +311,6 @@ public class TransactionRepository {
             for (ProductEntity p : fetchedProducts) {
                 productsById.put(p.productId, p);
             }
-
-            Map<String, ProductEntity> modifiedProducts = new LinkedHashMap<>();
-            List<StockPriceLogEntity> createdLogs = new ArrayList<>(items.size());
 
             for (TransactionItemEntity item : items) {
                 ProductEntity product = productsById.get(item.productId);
@@ -346,7 +331,6 @@ public class TransactionRepository {
                 product.stockQty = newStock;
                 product.syncStatus = syncStatus;
                 product.updatedAt = nowIso;
-                modifiedProducts.put(product.productId, product);
 
                 String logId = UuidGenerator.nextUuidV4();
                 StockPriceLogEntity log = new StockPriceLogEntity(
@@ -359,27 +343,10 @@ public class TransactionRepository {
                 log.createdAt = nowIso;
                 log.syncStatus = syncStatus;
                 db.stockLogDao().insert(log);
-                createdLogs.add(log);
-            }
-
-            if (isPro) {
-                // Antrekan 1 snapshot final per produk (mencegah overwite stok basi akibat UUID acak di sync_queue)
-                for (ProductEntity updatedProd : modifiedProducts.values()) {
-                    enqueueSync("products", updatedProd.productId, PosConstants.SyncOperation.UPSERT, updatedProd, nowIso);
-                }
-                for (StockPriceLogEntity log : createdLogs) {
-                    enqueueSync("stock_price_logs", log.logId, PosConstants.SyncOperation.DELTA, log, nowIso);
-                }
             }
 
             if (kasbon != null) {
                 db.kasbonDao().markVoid(kasbon.kasbonId, syncStatus, nowIso);
-                if (isPro) {
-                    kasbon.status = PosConstants.KasbonStatus.VOID;
-                    kasbon.syncStatus = syncStatus;
-                    kasbon.updatedAt = nowIso;
-                    enqueueSync("kasbon_records", kasbon.kasbonId, PosConstants.SyncOperation.UPSERT, kasbon, nowIso);
-                }
             }
         });
 
@@ -487,9 +454,7 @@ public class TransactionRepository {
                                 + ") melebihi sisa piutang (" + CurrencyFormatter.formatRupiah(remaining) + ").");
             }
 
-            StoreEntity store = db.storeDao().getById(storeId);
-            boolean isPro = store != null && PosConstants.PlanType.PRO.equals(store.planType);
-            String syncStatus = isPro ? PosConstants.SyncStatus.PENDING : PosConstants.SyncStatus.SYNCED;
+            String syncStatus = PosConstants.SyncStatus.SYNCED;
             String nowIso = timeProvider.nowUtcIso8601();
 
             String paymentId = UuidGenerator.nextUuidV4();
@@ -505,15 +470,6 @@ public class TransactionRepository {
                     ? PosConstants.KasbonStatus.LUNAS
                     : PosConstants.KasbonStatus.BELUM_LUNAS;
             db.kasbonDao().updatePaymentProgress(kasbonId, newPaidDebt, newStatus, syncStatus, nowIso);
-
-            if (isPro) {
-                record.paidDebt = newPaidDebt;
-                record.status = newStatus;
-                record.syncStatus = syncStatus;
-                record.updatedAt = nowIso;
-                enqueueSync("kasbon_records", kasbonId, PosConstants.SyncOperation.UPSERT, record, nowIso);
-                enqueueSync("kasbon_payments", paymentId, PosConstants.SyncOperation.UPSERT, payment, nowIso);
-            }
         });
 
         KasbonWithDetails detail = getKasbonDetail(storeId, kasbonId);
@@ -575,17 +531,5 @@ public class TransactionRepository {
             map.put(u.userId, u.fullName);
         }
         return map;
-    }
-
-    private void enqueueSync(
-            @NonNull String entityType,
-            @NonNull String entityId,
-            @NonNull String operation,
-            @NonNull Object payload,
-            @NonNull String nowIso) {
-        SyncQueueEntity q = new SyncQueueEntity(
-                UuidGenerator.nextUuidV4(), entityType, entityId, operation, gson.toJson(payload));
-        q.createdAt = nowIso;
-        db.syncQueueDao().insert(q);
     }
 }

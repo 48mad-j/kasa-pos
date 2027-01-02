@@ -3,12 +3,10 @@ package com.nata.pos.core.data.repository;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.Gson;
 import com.nata.pos.core.constants.PosConstants;
 import com.nata.pos.core.data.local.PosDatabase;
 import com.nata.pos.core.data.local.entity.LocalSettingEntity;
 import com.nata.pos.core.data.local.entity.StoreEntity;
-import com.nata.pos.core.data.local.entity.SyncQueueEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.util.CurrencyFormatter;
@@ -33,7 +31,6 @@ public class AuthRepository {
 
     private final PosDatabase db;
     private final TimeProvider timeProvider;
-    private final Gson gson = new Gson();
 
     public AuthRepository(@NonNull PosDatabase db) {
         this(db, TimeProvider.system());
@@ -134,7 +131,7 @@ public class AuthRepository {
         });
     }
 
-    /** First-Time Setup Toko Lokal (Plan Free / Pro) dalam 1 transaksi ACID. */
+    /** First-Time Setup Toko Lokal (100% offline) dalam 1 transaksi ACID. */
     @NonNull
     public StoreEntity completeFirstTimeSetup(
             @NonNull String storeName,
@@ -238,6 +235,27 @@ public class AuthRepository {
 
             return store;
         });
+    }
+
+    /** Setup awal mode 1 user (pemilik tunggal) beserta preferensi kunci layar & sidik jari. */
+    @NonNull
+    public StoreEntity completeSingleUserSetup(
+            @NonNull String storeName,
+            @NonNull String ownerName,
+            @NonNull String securityPin,
+            @NonNull String recoveryQuestion,
+            @NonNull String recoveryAnswer,
+            boolean appLockEnabled,
+            boolean biometricEnabled) {
+        return completeSingleUserSetup(
+                storeName,
+                ownerName,
+                securityPin,
+                recoveryQuestion,
+                recoveryAnswer,
+                PosConstants.PlanType.FREE,
+                appLockEnabled,
+                biometricEnabled);
     }
 
     /** Setup awal mode 1 user (pemilik tunggal) beserta preferensi kunci layar & sidik jari. */
@@ -508,10 +526,6 @@ public class AuthRepository {
             db.localSettingDao().deleteByKeys(Arrays.asList(
                     PosConstants.LocalSettingKeys.RECOVERY_FAILED_ATTEMPTS,
                     PosConstants.LocalSettingKeys.RECOVERY_LOCKED_UNTIL));
-            UserEntity updatedMaster = db.userDao().getById(masterId);
-            if (updatedMaster != null) {
-                enqueueSyncIfPro(storeId, "users", updatedMaster.userId, PosConstants.SyncOperation.UPSERT, updatedMaster, nowIso);
-            }
             return true;
         });
     }
@@ -556,14 +570,13 @@ public class AuthRepository {
             cashier.deviceId = getOrCreateDeviceId();
             cashier.updatedAt = nowIso;
             db.userDao().insert(cashier);
-            enqueueSyncIfPro(storeId, "users", cashier.userId, PosConstants.SyncOperation.UPSERT, cashier, nowIso);
             return cashier;
         });
     }
 
     /**
      * Memperbarui nama, status aktif, dan (opsional) PIN akun Kasir secara atomik (1 transaksi ACID)
-     * dengan validasi format PIN & RBAC Master di DB sebelum menulis apa pun, serta antrekan sync PRO.
+     * dengan validasi format PIN & RBAC Master di DB sebelum menulis apa pun.
      */
     @NonNull
     public UserEntity updateCashierAccount(
@@ -603,14 +616,13 @@ public class AuthRepository {
                 fresh.lockedUntil = null;
             }
             db.userDao().update(fresh);
-            enqueueSyncIfPro(storeId, "users", fresh.userId, PosConstants.SyncOperation.UPSERT, fresh, nowIso);
             return fresh;
         });
     }
 
     /**
      * Mengubah PIN Master secara atomik setelah memverifikasi PIN saat ini (termasuk lockout 5x / 30 detik),
-     * mengantrekan sync PRO, dan mengembalikan {@link UserEntity} terbaru agar state memori sinkron.
+     * dan mengembalikan {@link UserEntity} terbaru agar state memori sinkron.
      */
     @NonNull
     public UserEntity changeMasterPin(
@@ -646,12 +658,11 @@ public class AuthRepository {
             if (updated == null) {
                 throw new IllegalStateException("Akun Master hilang setelah pembaruan PIN.");
             }
-            enqueueSyncIfPro(updated.storeId, "users", updated.userId, PosConstants.SyncOperation.UPSERT, updated, nowIso);
             return updated;
         });
     }
 
-    /** Memperbarui profil toko (khusus Master) secara ACID + antrekan outbox sync pada Plan PRO. */
+    /** Memperbarui profil toko (khusus Master) secara ACID. */
     @NonNull
     public StoreEntity updateStoreProfile(
             @NonNull String actorUserId,
@@ -685,12 +696,11 @@ public class AuthRepository {
             fresh.deviceCode = cleanDev;
             fresh.updatedAt = nowIso;
             db.storeDao().update(fresh);
-            enqueueSyncIfPro(storeId, "stores", fresh.storeId, PosConstants.SyncOperation.UPSERT, fresh, nowIso);
             return fresh;
         });
     }
 
-    /** Memperbarui template struk (58mm/80mm, header/footer, tampilkan logo) secara ACID + sync PRO. */
+    /** Memperbarui template struk (58mm/80mm, header/footer, tampilkan logo) secara ACID. */
     @NonNull
     public StoreEntity updateReceiptTemplate(
             @NonNull String actorUserId,
@@ -719,12 +729,11 @@ public class AuthRepository {
                     PosConstants.LocalSettingKeys.RECEIPT_SHOW_LOGO,
                     String.valueOf(showLogo),
                     nowIso));
-            enqueueSyncIfPro(storeId, "stores", fresh.storeId, PosConstants.SyncOperation.UPSERT, fresh, nowIso);
             return fresh;
         });
     }
 
-    /** Memperbarui path gambar Logo atau QRIS Statis (lokal persisten) secara ACID + sync PRO. */
+    /** Memperbarui path gambar Logo atau QRIS Statis (lokal persisten) secara ACID. */
     @NonNull
     public StoreEntity updateStoreMediaPath(
             @NonNull String actorUserId,
@@ -743,7 +752,6 @@ public class AuthRepository {
             if (qrisImagePath != null) fresh.qrisImagePath = qrisImagePath;
             fresh.updatedAt = nowIso;
             db.storeDao().update(fresh);
-            enqueueSyncIfPro(storeId, "stores", fresh.storeId, PosConstants.SyncOperation.UPSERT, fresh, nowIso);
             return fresh;
         });
     }
@@ -838,26 +846,6 @@ public class AuthRepository {
             db.userDao().setCashierActiveForStore(requiredStoreId, cashierUserId, isActive, nowIso);
         } else {
             db.userDao().setCashierActive(cashierUserId, isActive, nowIso);
-        }
-        UserEntity updated = db.userDao().getById(cashierUserId);
-        if (updated != null && PosConstants.UserRole.KASIR.equals(updated.role)) {
-            enqueueSyncIfPro(updated.storeId, "users", updated.userId, PosConstants.SyncOperation.UPSERT, updated, nowIso);
-        }
-    }
-
-    private void enqueueSyncIfPro(
-            @NonNull String storeId,
-            @NonNull String entityType,
-            @NonNull String entityId,
-            @NonNull String operation,
-            @NonNull Object payload,
-            @NonNull String nowIso) {
-        StoreEntity store = db.storeDao().getById(storeId);
-        if (store != null && PosConstants.PlanType.PRO.equals(store.planType)) {
-            SyncQueueEntity q = new SyncQueueEntity(
-                    UuidGenerator.nextUuidV4(), entityType, entityId, operation, gson.toJson(payload));
-            q.createdAt = nowIso;
-            db.syncQueueDao().insert(q);
         }
     }
 

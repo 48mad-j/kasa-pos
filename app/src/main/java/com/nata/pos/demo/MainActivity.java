@@ -46,6 +46,7 @@ import com.nata.pos.demo.ui.auth.PinLoginFragment;
 import com.nata.pos.demo.ui.barang.BarangFragment;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
+import com.nata.pos.demo.ui.common.SplashGifView;
 import com.nata.pos.demo.ui.common.SpotlightTourOverlayView;
 import com.nata.pos.demo.ui.kasir.KasirFragment;
 import com.nata.pos.demo.ui.profil.ProfilFragment;
@@ -66,6 +67,8 @@ public class MainActivity extends AppCompatActivity {
     public static final String KEY_LARGE_TEXT = "large_text_enabled";
     public static final String KEY_THEME_MODE = "dokan_theme_mode";
     private static final float FONT_SCALE_LARGE = 1.12f;
+    private static final long SPLASH_GIF_DURATION_MS = 3000L;
+    private static final long SPLASH_FADE_OUT_MS = 220L;
 
     private static final String STATE_TOUR_ACTIVE = "state_tour_active";
     private static final String STATE_TOUR_INDEX = "state_tour_index";
@@ -164,12 +167,12 @@ public class MainActivity extends AppCompatActivity {
     private View topAppBar;
     @Nullable private View topAppBarDivider;
     @Nullable private View splashLoadingRoot;
+    @Nullable private SplashGifView splashGifView;
     private View bottomNavContainer;
     private View fragmentContainer;
     @Nullable private TextView tvTopStoreAvatar;
     private TextView tvTopStoreName;
     private TextView tvTopUserRole;
-    @Nullable private ImageButton btnTopScanBarcode;
     private ImageButton btnTopResetCart;
     private MaterialButton btnTopLogout;
     private NavigationBarView bottomNavigation;
@@ -192,6 +195,8 @@ public class MainActivity extends AppCompatActivity {
     @Nullable private AppTab restoredTourReturnTab = null;
 
     private PosAppViewModel.ScreenRoute renderedRoute = null;
+    @Nullable private PosAppViewModel.ScreenRoute pendingRoute = null;
+    private boolean splashAnimationFinished = false;
     private AppTab renderedTab = null;
     @Nullable private OnBackPressedCallback tourBackCallback;
     @Nullable private Dialog activeDialog;
@@ -268,12 +273,12 @@ public class MainActivity extends AppCompatActivity {
         topAppBar = findViewById(R.id.topAppBar);
         topAppBarDivider = findViewById(R.id.topAppBarDivider);
         splashLoadingRoot = findViewById(R.id.splashLoadingRoot);
+        splashGifView = findViewById(R.id.ivSplashGif);
         bottomNavContainer = findViewById(R.id.bottomNavContainer);
         fragmentContainer = findViewById(R.id.fragmentContainer);
         tvTopStoreAvatar = findViewById(R.id.tvTopStoreAvatar);
         tvTopStoreName = findViewById(R.id.tvTopStoreName);
         tvTopUserRole = findViewById(R.id.tvTopUserRole);
-        btnTopScanBarcode = findViewById(R.id.btnTopScanBarcode);
         btnTopResetCart = findViewById(R.id.btnTopResetCart);
         bottomNavigation = findViewById(R.id.bottomNavigation);
         btnTopLogout = findViewById(R.id.btnTopLogout);
@@ -330,12 +335,10 @@ public class MainActivity extends AppCompatActivity {
 
         viewModel = new ViewModelProvider(this).get(PosAppViewModel.class);
         KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.UI, "MainActivity KASA POS siap", false);
+        initSplashLoadingScreen();
 
         btnTopLogout.setOnClickListener(v -> confirmLogout());
         btnTopResetCart.setOnClickListener(v -> confirmResetCart());
-        if (btnTopScanBarcode != null) {
-            btnTopScanBarcode.setOnClickListener(v -> triggerHeaderBarcodeScan());
-        }
         bottomNavigation.setOnItemSelectedListener(this::onNavItemSelected);
 
         viewModel.getScreenRoute().observe(this, this::renderRoute);
@@ -357,13 +360,6 @@ public class MainActivity extends AppCompatActivity {
         });
         viewModel.getCartState().observe(this, state -> updateHeaderActionButtons());
         viewModel.getDataVersion().observe(this, v -> refreshLowStockNavBadge());
-    }
-
-    private void triggerHeaderBarcodeScan() {
-        Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragmentContainer);
-        if (current instanceof KasirFragment) {
-            ((KasirFragment) current).openBarcodeScannerFromHeader();
-        }
     }
 
     public void startOnboardingTour() {
@@ -734,12 +730,84 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void renderRoute(PosAppViewModel.ScreenRoute route) {
-        if (route == null || route == PosAppViewModel.ScreenRoute.LOADING) {
-            if (splashLoadingRoot != null) splashLoadingRoot.setVisibility(View.VISIBLE);
+    private void initSplashLoadingScreen() {
+        if (splashLoadingRoot == null) {
+            splashAnimationFinished = true;
+            viewModel.markSplashCompleted();
             return;
         }
-        if (splashLoadingRoot != null) splashLoadingRoot.setVisibility(View.GONE);
+        if (viewModel.isSplashCompleted()) {
+            splashAnimationFinished = true;
+            splashLoadingRoot.setVisibility(View.GONE);
+            return;
+        }
+        splashAnimationFinished = false;
+        splashLoadingRoot.setAlpha(1f);
+        splashLoadingRoot.setVisibility(View.VISIBLE);
+        applyLightSplashSystemBars();
+        if (splashGifView != null) {
+            splashGifView.playRawGifOnce(
+                    R.raw.splash_loading,
+                    SPLASH_GIF_DURATION_MS,
+                    viewModel::runIo,
+                    this::onSplashAnimationFinished);
+        } else {
+            splashAnimationFinished = true;
+        }
+    }
+
+    private void onSplashAnimationFinished() {
+        if (isFinishing() || isDestroyed()) return;
+        splashAnimationFinished = true;
+        if (pendingRoute != null && pendingRoute != PosAppViewModel.ScreenRoute.LOADING) {
+            renderRoute(pendingRoute);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyLightSplashSystemBars() {
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(true);
+            controller.setAppearanceLightNavigationBars(true);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            int splashBg = getColor(R.color.kasa_splash_bg);
+            getWindow().setStatusBarColor(splashBg);
+            getWindow().setNavigationBarColor(splashBg);
+        }
+    }
+
+    private void hideSplashLoadingScreen() {
+        if (splashLoadingRoot == null || splashLoadingRoot.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        splashLoadingRoot.animate()
+                .alpha(0f)
+                .setDuration(SPLASH_FADE_OUT_MS)
+                .withEndAction(() -> {
+                    if (splashLoadingRoot != null) {
+                        splashLoadingRoot.setVisibility(View.GONE);
+                        splashLoadingRoot.setAlpha(1f);
+                    }
+                    if (splashGifView != null) {
+                        splashGifView.stopAndRelease();
+                    }
+                })
+                .start();
+    }
+
+    private void renderRoute(PosAppViewModel.ScreenRoute route) {
+        pendingRoute = route;
+        if (route == null || route == PosAppViewModel.ScreenRoute.LOADING || !splashAnimationFinished) {
+            if (splashLoadingRoot != null && !viewModel.isSplashCompleted()) {
+                splashLoadingRoot.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        viewModel.markSplashCompleted();
+        hideSplashLoadingScreen();
         if (route == renderedRoute) return;
         renderedRoute = route;
 
@@ -814,11 +882,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateHeaderActionButtons() {
-        if (btnTopScanBarcode != null) {
-            btnTopScanBarcode.setVisibility(View.GONE);
-        }
-        // Tombol hapus keranjang hanya berada di header Keranjang (dengan konfirmasi) agar tidak dobel di App Bar.
-        btnTopResetCart.setVisibility(View.GONE);
+        boolean onKasir = viewModel.getSelectedTab().getValue() == AppTab.KASIR;
+        boolean hasItems = !viewModel.getCartValue().isEmpty();
+        // On tablets, the persistent cart pane already shows btnCartClear directly in its header.
+        boolean showTopReset = onKasir && hasItems && !isTabletDevice(this);
+        btnTopResetCart.setVisibility(showTopReset ? View.VISIBLE : View.GONE);
         if (btnTopLogout != null) {
             btnTopLogout.setVisibility(viewModel.isAppLockEnabledValue() ? View.VISIBLE : View.GONE);
         }
@@ -936,6 +1004,12 @@ public class MainActivity extends AppCompatActivity {
         tourHandler.removeCallbacksAndMessages(null);
         if (tourOverlayRoot != null) {
             tourOverlayRoot.cancelAnimations();
+        }
+        if (splashLoadingRoot != null) {
+            splashLoadingRoot.animate().cancel();
+        }
+        if (splashGifView != null) {
+            splashGifView.stopAndRelease();
         }
         dismissActiveDialog();
         super.onDestroy();

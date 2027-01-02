@@ -2,6 +2,8 @@
 <resources>
     <!-- KASA POS Tabetei Warm Light Palette (WCAG AA verified) -->
     <color name="kasa_accent">#E63A00</color>
+    <color name="kasa_splash_bg">#F6EFE7</color>
+    <color name="kasa_splash_caption">#69645E</color>
     <color name="dokan_surface">#FAF8F5</color>
     <color name="dokan_panel">#FFFFFF</color>
     <color name="dokan_panel_soft">#F3EFEA</color>

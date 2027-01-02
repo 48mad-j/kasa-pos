@@ -9,11 +9,15 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import com.google.mlkit.vision.barcode.common.Barcode;
+import com.nata.pos.core.constants.PosConstants;
+import com.nata.pos.core.data.local.entity.KasbonRecordEntity;
+import com.nata.pos.core.data.local.entity.TransactionEntity;
 import com.nata.pos.demo.ui.common.KasaDiagnosticsLog;
 import com.nata.pos.demo.ui.common.OnboardingTourPrefs;
 import com.nata.pos.demo.ui.common.ProductFormDialogHelper;
 import com.nata.pos.demo.ui.common.SpotlightTourOverlayView;
 import com.nata.pos.demo.ui.common.StoreMediaHelper;
+import com.nata.pos.demo.ui.transaksi.TransactionAdapter;
 
 import org.junit.Test;
 
@@ -233,6 +237,25 @@ public class AppSafetyRegressionTest {
     }
 
     @Test
+    public void productFormDialogHelper_parseBoundedNonNegativeInt_preventsSilentOverflow() {
+        assertEquals(0, ProductFormDialogHelper.parseBoundedNonNegativeInt("", "Stok"));
+        assertEquals(0, ProductFormDialogHelper.parseBoundedNonNegativeInt("0", "Stok"));
+        assertEquals(1500, ProductFormDialogHelper.parseBoundedNonNegativeInt("1.500", "Stok"));
+        assertEquals(Integer.MAX_VALUE,
+                ProductFormDialogHelper.parseBoundedNonNegativeInt(String.valueOf(Integer.MAX_VALUE), "Stok"));
+
+        String[] invalidInputs = {"2147483648", "999999999999", "-1", "abc"};
+        for (String bad : invalidInputs) {
+            try {
+                ProductFormDialogHelper.parseBoundedNonNegativeInt(bad, "Jumlah stok");
+                fail("Input tidak valid/overflow wajib ditolak: " + bad);
+            } catch (IllegalArgumentException expected) {
+                assertTrue(expected.getMessage().contains("Jumlah stok"));
+            }
+        }
+    }
+
+    @Test
     public void onboardingTourPrefs_triggersOnlyOnceForTrulyNewStore() {
         // Akun toko baru pertama kali dibuat -> wajib otomatis mulai
         assertTrue(OnboardingTourPrefs.shouldAutoStart("store-1", null, "store-1"));
@@ -304,5 +327,73 @@ public class AppSafetyRegressionTest {
         assertFalse(normal.pointRight);
         assertTrue(normal.tipX > 200f && normal.tipX < 368f);
         assertTrue(normal.tipY >= 96f && normal.tipY <= 150f);
+    }
+
+    @Test
+    public void transactionAdapter_resolveStatusKind_distinguishesPaidAndUnpaidKasbonAndVoid() {
+        TransactionEntity cashTrx = new TransactionEntity(
+                "t-1", "s-1", "INV-1", "u-1", "2026-11-25T03:00:00Z",
+                10_000L, 10_000L, 10_000L, PosConstants.PaymentMethod.TUNAI);
+        assertEquals(TransactionAdapter.StatusKind.COMPLETED,
+                TransactionAdapter.resolveStatusKind(cashTrx, null));
+
+        TransactionEntity kasbonTrx = new TransactionEntity(
+                "t-2", "s-1", "INV-2", "u-1", "2026-11-25T03:00:00Z",
+                50_000L, 50_000L, 0L, PosConstants.PaymentMethod.KASBON);
+        KasbonRecordEntity unpaid = new KasbonRecordEntity("k-1", "s-1", "t-2", "Bu Ani", 50_000L);
+        unpaid.paidDebt = 20_000L;
+        unpaid.status = PosConstants.KasbonStatus.BELUM_LUNAS;
+        assertEquals(TransactionAdapter.StatusKind.KASBON_UNPAID,
+                TransactionAdapter.resolveStatusKind(kasbonTrx, unpaid));
+
+        KasbonRecordEntity paid = new KasbonRecordEntity("k-1", "s-1", "t-2", "Bu Ani", 50_000L);
+        paid.paidDebt = 50_000L;
+        paid.status = PosConstants.KasbonStatus.LUNAS;
+        assertEquals(TransactionAdapter.StatusKind.KASBON_PAID,
+                TransactionAdapter.resolveStatusKind(kasbonTrx, paid));
+
+        kasbonTrx.status = PosConstants.TransactionStatus.VOID;
+        assertEquals(TransactionAdapter.StatusKind.VOID,
+                TransactionAdapter.resolveStatusKind(kasbonTrx, unpaid));
+    }
+
+    @Test
+    public void storeMediaHelper_deleteDirectoryContentsQuietly_cleansOrphanMediaFiles() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory("kasa_media_cleanup_").toFile();
+        File f1 = new File(dir, "logo.png");
+        File f2 = new File(dir, "prod_123.jpg");
+        try {
+            assertTrue(f1.createNewFile());
+            assertTrue(f2.createNewFile());
+            assertEquals(2, dir.listFiles().length);
+
+            StoreMediaHelper.deleteDirectoryContentsQuietly(dir);
+            assertEquals(0, dir.listFiles().length);
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            f1.delete();
+            //noinspection ResultOfMethodCallIgnored
+            f2.delete();
+            //noinspection ResultOfMethodCallIgnored
+            dir.delete();
+        }
+    }
+
+    @Test
+    public void splashGifView_computeFitDimensions_preserves16x9RatioAcrossScreenBounds() {
+        // Portrait phone width 360px, tall height
+        int[] phone = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(640, 360, 360, 800);
+        assertEquals(360, phone[0]);
+        assertEquals(203, phone[1]);
+
+        // Landscape short height cap 180px -> width scales down to maintain 16:9
+        int[] landscape = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(640, 360, 460, 180);
+        assertEquals(320, landscape[0]);
+        assertEquals(180, landscape[1]);
+
+        // Degenerate zero bounds clamp safely to >= 1
+        int[] zero = com.nata.pos.demo.ui.common.SplashGifView.computeFitDimensions(0, 0, 0, 0);
+        assertEquals(1, zero[0]);
+        assertEquals(1, zero[1]);
     }
 }

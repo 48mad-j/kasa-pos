@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -190,7 +191,8 @@ public class SpotlightTourOverlayView extends FrameLayout {
         hintBorderPaint.setStrokeWidth(1f * density);
 
         hintTextPaint.setColor(textColor);
-        hintTextPaint.setTextSize(12.5f * context.getResources().getDisplayMetrics().scaledDensity);
+        hintTextPaint.setTextSize(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 12.5f, context.getResources().getDisplayMetrics()));
         Typeface semiBold = ResourcesCompat.getFont(context, R.font.open_sans_semibold);
         if (semiBold != null) {
             hintTextPaint.setTypeface(semiBold);

@@ -96,6 +96,7 @@ public final class StoreMediaHelper {
             tmpFile.delete();
             throw new IllegalStateException("Gagal menyelesaikan penyimpanan media toko.");
         }
+        invalidateCacheForPath(outFile.getAbsolutePath());
         return outFile.getAbsolutePath();
     }
 
@@ -140,6 +141,7 @@ public final class StoreMediaHelper {
     /** Menghapus foto produk lama hanya jika benar berada di dalam direktori privat {@code product_media}. */
     public static void deleteProductPhotoQuietly(@NonNull Context context, @Nullable String photoPath) {
         if (photoPath == null || photoPath.trim().isEmpty()) return;
+        invalidateCacheForPath(photoPath);
         try {
             File mediaDir = new File(context.getFilesDir(), PRODUCT_MEDIA_DIR).getCanonicalFile();
             File target = new File(photoPath).getCanonicalFile();
@@ -152,9 +154,43 @@ public final class StoreMediaHelper {
         }
     }
 
+    /** Menghapus seluruh berkas media lokal (logo, QRIS, foto produk) saat reset toko lokal. */
+    public static void clearAllLocalMedia(@NonNull Context context) {
+        AsyncRuntime.CACHE.evictAll();
+        deleteDirectoryContentsQuietly(new File(context.getFilesDir(), "store_media"));
+        deleteDirectoryContentsQuietly(new File(context.getFilesDir(), PRODUCT_MEDIA_DIR));
+    }
+
+    public static void deleteDirectoryContentsQuietly(@NonNull File dir) {
+        try {
+            if (!dir.isDirectory()) return;
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            for (File f : files) {
+                if (f.isFile()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+        } catch (Exception ignored) {
+            // Abaikan kegagalan pembersihan berkas agar tidak menggagalkan reset
+        }
+    }
+
+    /** Menghapus entri bitmap di cache memori untuk path tertentu agar gambar pengganti langsung dimuat ulang. */
+    public static void invalidateCacheForPath(@Nullable String storedPath) {
+        if (storedPath == null || storedPath.trim().isEmpty()) return;
+        String prefix = storedPath.trim() + "@";
+        for (String key : AsyncRuntime.CACHE.snapshot().keySet()) {
+            if (key.startsWith(prefix)) {
+                AsyncRuntime.CACHE.remove(key);
+            }
+        }
+    }
+
     /**
-     * Memuat foto produk secara asinkron dengan cache memori dan proteksi daur ulang RecyclerView.
-     * Jika file kosong/hilang, mengembalikan {@code onResult(false)} tanpa menampilkan ikon gambar rusak.
+     * Memuat foto produk secara asinkron dengan cache memori dan proteksi daur ulang RecyclerView
+     * tanpa melakukan disk I/O di Main UI Thread.
      */
     public static void bindProductPhotoAsync(
             @NonNull ImageView targetView,
@@ -167,14 +203,8 @@ public final class StoreMediaHelper {
             if (callback != null) callback.onResult(false);
             return;
         }
-        String versionKey = getMediaVersionKey(storedPath);
-        if (versionKey == null) {
-            targetView.setTag(null);
-            targetView.setImageDrawable(null);
-            if (callback != null) callback.onResult(false);
-            return;
-        }
-        String cacheKey = versionKey + "@" + maxDimPx;
+        final String cleanPath = storedPath.trim();
+        final String cacheKey = cleanPath + "@" + maxDimPx;
         targetView.setTag(cacheKey);
 
         Bitmap cached = AsyncRuntime.CACHE.get(cacheKey);
@@ -187,7 +217,7 @@ public final class StoreMediaHelper {
         targetView.setImageDrawable(null);
         Context appContext = targetView.getContext().getApplicationContext();
         AsyncRuntime.EXECUTOR.execute(() -> {
-            Bitmap loaded = loadStoredBitmap(appContext, storedPath, maxDimPx);
+            Bitmap loaded = loadStoredBitmap(appContext, cleanPath, maxDimPx);
             if (loaded != null) {
                 AsyncRuntime.CACHE.put(cacheKey, loaded);
             }

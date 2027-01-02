@@ -30,7 +30,7 @@
     auditLogs: "Log aktivitas stok & harga (BR-02)",
     receiptTemplate: "Template struk (58mm / 80mm)",
     bluetooth: "Scanner & printer Bluetooth",
-    backupPlan: "Backup lokal JSON & paket",
+    backup: "Backup lokal JSON",
     diagnostics: "Log error & diagnostik",
     tour: "Panduan aplikasi (tur 10 langkah)"
   };
@@ -45,7 +45,6 @@
       currentRole: "MASTER", // MASTER | KASIR
 
       setupStep: 1,
-      setupPlan: "FREE",
 
       store: {
         name: "Toko Sembako Simulasi",
@@ -53,7 +52,6 @@
         phone: "0812-0000-0000",
         minStockDefault: 5,
         deviceCode: "D1",
-        plan: "FREE",
         paperSize: 58,
         header: "TOKO SEMBAKO SIMULASI",
         footer: "Terima kasih telah berbelanja.",
@@ -643,10 +641,9 @@
   function updateSetupLivePreview() {
     const storeName = ($("setupStoreName").value || "").trim() || "Nama Toko Anda";
     const ownerName = ($("setupOwnerName").value || "").trim() || "Pemilik";
-    const planLabel = state.setupPlan === "PRO" ? "Plan Pro (Multi-perangkat)" : "Plan Free (Lokal)";
     $("setupPrevMono").textContent = initials(storeName);
     $("setupPrevStore").textContent = storeName;
-    $("setupPrevMeta").textContent = `Pemilik: ${ownerName} · ${planLabel}`;
+    $("setupPrevMeta").textContent = `Pemilik: ${ownerName} · Offline Lokal`;
   }
 
   function renderSetup() {
@@ -663,12 +660,6 @@
       const num = Number(li.dataset.stepInd);
       li.classList.toggle("is-active", num === step);
       li.classList.toggle("is-done", num < step);
-    });
-
-    document.querySelectorAll(".plan-pick-card[data-setup-plan]").forEach((card) => {
-      const sel = card.dataset.setupPlan === state.setupPlan;
-      card.classList.toggle("is-selected", sel);
-      card.setAttribute("aria-pressed", String(sel));
     });
 
     updateSetupLivePreview();
@@ -798,7 +789,7 @@
 
     $("loginMonogram").textContent = initials(state.store.name);
     $("loginStoreName").textContent = state.store.name;
-    $("loginPlanMeta").textContent = `Offline (${state.store.plan === "PRO" ? "Plan Pro" : "Plan Free"}) · PIN simulasi: ${sel.pin}`;
+    $("loginPlanMeta").textContent = `100% Offline · 1 perangkat · PIN simulasi: ${sel.pin}`;
 
     const listEl = $("loginAccountList");
     listEl.innerHTML = activeUsers.map((u) => {
@@ -2854,7 +2845,7 @@
     const pnl = calcMonthlyProfit(0);
     $("profilMonogram").textContent = initials(state.store.name);
     $("profilStoreName").textContent = state.store.name;
-    $("profilStoreMeta").textContent = `${u.name} · ${state.store.plan === "PRO" ? "Plan Pro" : "Plan Free"} · Offline`;
+    $("profilStoreMeta").textContent = `${u.name} · Offline Lokal`;
     $("profilKpiProfit").textContent = rp(pnl.netProfit);
     $("profilKpiDebt").textContent = rp(pnl.uncollectedDebt);
 
@@ -3287,28 +3278,14 @@
       return;
     }
 
-    if (panel === "backupPlan") {
+    if (panel === "backup") {
       host.innerHTML = `
         <div class="ledger-card stack-sm">
-          <h4 class="card-section-title">Backup &amp; pulihkan lokal (DB v3)</h4>
+          <h4 class="card-section-title">Backup &amp; pulihkan lokal (DB v4)</h4>
           <p class="muted-note">Seluruh produk, transaksi, kasbon, dan log audit diekspor ke satu berkas JSON lokal tanpa cloud.</p>
           <div class="field-grid-2">
             <button type="button" class="btn-indigo-primary" id="btnExportJson">Unduh backup JSON</button>
             <button type="button" class="btn-outline" id="btnOpenRestoreInProfil">Pulihkan JSON</button>
-          </div>
-        </div>
-
-        <div class="ledger-card stack-sm">
-          <h4 class="card-section-title">Paket operasional</h4>
-          <div class="plan-pick-grid" role="radiogroup" aria-label="Pilih paket operasional">
-            <button type="button" class="plan-pick-card ${state.store.plan === "FREE" ? "is-selected" : ""}" data-prof-plan="FREE" aria-pressed="${state.store.plan === "FREE"}">
-              <strong>Plan Free</strong>
-              <span>Lokal 1 perangkat · backup manual</span>
-            </button>
-            <button type="button" class="plan-pick-card ${state.store.plan === "PRO" ? "is-selected" : ""}" data-prof-plan="PRO" aria-pressed="${state.store.plan === "PRO"}">
-              <strong>Plan Pro</strong>
-              <span>Multi-perangkat · outbox sinkronisasi</span>
-            </button>
           </div>
         </div>
 
@@ -3333,7 +3310,7 @@
 
       host.querySelector("#btnExportJson").addEventListener("click", () => {
         const payload = {
-          schemaVersion: 3,
+          schemaVersion: 4,
           exportedAt: new Date().toISOString(),
           store: state.store,
           products: state.products,
@@ -3341,26 +3318,18 @@
           kasbons: state.kasbons,
           auditLogs: state.auditLogs
         };
-        downloadFile("backup-kasa-pos-v3.json", JSON.stringify(payload, null, 2), "application/json");
-        logDiag("BACKUP", "Ekspor JSON DB v3 berhasil");
-        showToast("Berkas backup-kasa-pos-v3.json diunduh.");
+        downloadFile("backup-kasa-pos-v4.json", JSON.stringify(payload, null, 2), "application/json");
+        logDiag("BACKUP", "Ekspor JSON DB v4 berhasil");
+        showToast("Berkas backup-kasa-pos-v4.json diunduh.");
       });
 
       host.querySelector("#btnOpenRestoreInProfil").addEventListener("click", openSetupRestoreModal);
-
-      host.querySelectorAll("[data-prof-plan]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.store.plan = btn.dataset.profPlan;
-          renderProfil();
-          showToast(`Paket diubah ke ${state.store.plan === "PRO" ? "Plan Pro" : "Plan Free"}.`);
-        });
-      });
 
       const openResetBtn = host.querySelector("#btnOpenResetConfirm");
       if (openResetBtn) {
         openResetBtn.addEventListener("click", () => {
           state.resetPinBoxOpen = true;
-          renderOwnerDetailPanel(host, "backupPlan");
+          renderOwnerDetailPanel(host, "backup");
         });
       }
 
@@ -3368,7 +3337,7 @@
       if (cancelResetBtn) {
         cancelResetBtn.addEventListener("click", () => {
           state.resetPinBoxOpen = false;
-          renderOwnerDetailPanel(host, "backupPlan");
+          renderOwnerDetailPanel(host, "backup");
         });
       }
 
@@ -3520,12 +3489,6 @@
     ["setupStoreName", "setupOwnerName"].forEach((id) => {
       $(id).addEventListener("input", updateSetupLivePreview);
     });
-    document.querySelectorAll(".plan-pick-card[data-setup-plan]").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.setupPlan = card.dataset.setupPlan;
-        renderSetup();
-      });
-    });
     $("btnSetupPrev").addEventListener("click", () => {
       if (state.setupStep > 1) {
         state.setupStep--;
@@ -3552,7 +3515,6 @@
 
       state.store.name = storeName;
       state.store.header = storeName.toUpperCase();
-      state.store.plan = state.setupPlan;
       state.store.recoveryQuestion = q;
       state.store.recoveryAnswer = a;
 
@@ -3565,7 +3527,7 @@
       state.route = "main";
       state.activeTab = "kasir";
       state.setupStep = 1;
-      logDiag("SETUP", `Setup toko ${storeName} selesai (${state.setupPlan})`);
+      logDiag("SETUP", `Setup toko ${storeName} selesai (Offline Lokal)`);
       renderAll();
       showToast(`Toko ${storeName} siap digunakan.`);
     });

@@ -33,7 +33,7 @@ import java.util.List;
 /**
  * Adapter daftar Stok & Harga KASA:
  * - Thumbnail foto produk opsional dengan fallback inisial hangat 44dp
- * - Menampilkan Harga Jual & Harga Modal (Harga Modal disembunyikan otomatis untuk Role Kasir)
+ * - Menampilkan Harga Jual, Harga Modal, dan estimasi margin pemilik
  * - Badge status stok, gauge, tombol + Stok cepat, dan laci 4 aksi (Stok Masuk, Retur, Edit, Arsip)
  */
 public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProductAdapter.VH> {
@@ -47,17 +47,9 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
     private final List<ProductWithUnits> items = new ArrayList<>();
     private final Listener listener;
     @Nullable private String expandedProductId = null;
-    private boolean showCostPrice = true;
 
     public InventoryProductAdapter(@NonNull Listener listener) {
         this.listener = listener;
-    }
-
-    public void setShowCostPrice(boolean showCostPrice) {
-        if (this.showCostPrice != showCostPrice) {
-            this.showCostPrice = showCostPrice;
-            notifyDataSetChanged();
-        }
     }
 
     public void submitList(@NonNull List<ProductWithUnits> next) {
@@ -110,33 +102,23 @@ public class InventoryProductAdapter extends RecyclerView.Adapter<InventoryProdu
                 : item.product.sellPrice;
         long displayCost = isBulk ? (item.product.costPrice * 4L) : item.product.costPrice;
         String unitSuffix = isBulk ? "/Kg" : ("/" + item.product.baseUnit);
+        long margin = displaySell - displayCost;
 
-        if (showCostPrice) {
-            if (isBulk) {
-                holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell) + "/Kg"
-                        + " · Modal " + CurrencyFormatter.formatRupiah(displayCost) + "/Kg · Curah");
-                long margin = displaySell - displayCost;
-                holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
-                        + "/Kg · Jual " + CurrencyFormatter.formatRupiah(displaySell)
-                        + "/Kg · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
-                        + "/Kg · Curah (1/4, 1/2, 1 Kg)");
-            } else {
-                holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell)
-                        + " · Modal " + CurrencyFormatter.formatRupiah(displayCost));
-                long margin = displaySell - displayCost;
-                holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
-                        + " · Jual " + CurrencyFormatter.formatRupiah(displaySell)
-                        + unitSuffix
-                        + " · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
-                        + " · " + item.units.size() + " satuan");
-            }
+        if (isBulk) {
+            holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell) + "/Kg"
+                    + " · Modal " + CurrencyFormatter.formatRupiah(displayCost) + "/Kg · Curah");
+            holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
+                    + "/Kg · Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                    + "/Kg · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
+                    + "/Kg · Curah (1/4, 1/2, 1 Kg)");
         } else {
-            holder.tvSellInfo.setText(item.product.category
+            holder.tvSellInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell)
+                    + " · Modal " + CurrencyFormatter.formatRupiah(displayCost));
+            holder.tvCostInfo.setText("Modal " + CurrencyFormatter.formatRupiah(displayCost)
                     + " · Jual " + CurrencyFormatter.formatRupiah(displaySell)
-                    + unitSuffix + (isBulk ? " · Curah" : ""));
-            holder.tvCostInfo.setText("Jual " + CurrencyFormatter.formatRupiah(displaySell)
                     + unitSuffix
-                    + " · " + (isBulk ? "Curah (1/4, 1/2, 1 Kg)" : (item.units.size() + " satuan")));
+                    + " · Laba " + (margin >= 0 ? "+" : "") + CurrencyFormatter.formatRupiah(margin)
+                    + " · " + item.units.size() + " satuan");
         }
 
         String barcode = item.product.barcode != null && !item.product.barcode.isEmpty()

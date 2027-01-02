@@ -131,7 +131,7 @@
                     android:fontFeatureSettings="tnum"
                     android:lineSpacingExtra="2dp"
                     android:textColor="@color/dokan_text"
-                    android:textSize="10sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <com.nata.pos.demo.ui.common.ZigZagEdgeView

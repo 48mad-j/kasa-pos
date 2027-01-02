@@ -61,4 +61,53 @@ public class ProductWorkbookTest {
         assertThrows(IOException.class, () -> ProductWorkbook.read(workbook("<c r='G1'><f>A1</f></c>"), context.getCacheDir(), 10000));
         assertThrows(IOException.class, () -> ProductWorkbook.read(workbook("<c r='G1'><v>1.5</v></c>"), context.getCacheDir(), 10000));
     }
+
+    @Test
+    public void handlesLowercaseCellRefsEmptySharedStringsAndRelativeXlTarget() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            entry(zip, "xl/workbook.xml", "<workbook xmlns:r='urn:test'><sheets><sheet r:id='r1'/></sheets></workbook>");
+            entry(zip, "xl/_rels/workbook.xml.rels", "<Relationships><Relationship Id='r1' Target='xl/worksheets/sheet1.xml'/></Relationships>");
+            entry(zip, "xl/sharedStrings.xml", "<sst><si><t>Gula Pasir</t></si></sst>");
+            entry(zip, "xl/worksheets/sheet1.xml", "<worksheet><sheetData><row>"
+                    + "<c r='a1' t='s'><v>0</v></c>"
+                    + "<c r='c1' t='s'/>"
+                    + "<c r='e1'><v>15000</v></c>"
+                    + "<c r='f1'><v>18000</v></c>"
+                    + "<c r='i1'><v>43831</v></c>"
+                    + "</row></sheetData></worksheet>");
+        }
+        var rows = ProductWorkbook.read(new ByteArrayInputStream(bytes.toByteArray()), context.getCacheDir(), 10000);
+        assertEquals(1, rows.size());
+        assertEquals(Arrays.asList("Gula Pasir", "", "", "", "15000", "18000", "", "", "2020-01-01"), rows.get(0));
+    }
+
+    @Test
+    public void rejectsCorruptSharedStringMalformedNumberAndOutOfRangeExcelDates() {
+        assertThrows(IOException.class, () -> ProductWorkbook.read(
+                workbook("<c r='C1' t='s'><v>99</v></c>"), context.getCacheDir(), 10000));
+        assertThrows(IOException.class, () -> ProductWorkbook.read(
+                workbook("<c r='C1' t='s'><v>abc</v></c>"), context.getCacheDir(), 10000));
+        assertThrows(IOException.class, () -> ProductWorkbook.read(
+                workbook("<c r='G1' t='n'><v>bukan-angka</v></c>"), context.getCacheDir(), 10000));
+
+        // Excel serial date out-of-range (negative or > 9999-12-31) must throw IOException, not DateTimeException
+        assertThrows(IOException.class, () -> ProductWorkbook.read(
+                workbookWithDate("-5"), context.getCacheDir(), 10000));
+        assertThrows(IOException.class, () -> ProductWorkbook.read(
+                workbookWithDate("9999999"), context.getCacheDir(), 10000));
+    }
+
+    private static ByteArrayInputStream workbookWithDate(String serial) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            entry(zip, "xl/workbook.xml", "<workbook xmlns:r='urn:test'><sheets><sheet r:id='r1'/></sheets></workbook>");
+            entry(zip, "xl/_rels/workbook.xml.rels", "<Relationships><Relationship Id='r1' Target='worksheets/sheet1.xml'/></Relationships>");
+            entry(zip, "xl/worksheets/sheet1.xml", "<worksheet><sheetData><row>"
+                    + "<c r='A1' t='inlineStr'><is><t>Beras</t></is></c>"
+                    + "<c r='I1'><v>" + serial + "</v></c>"
+                    + "</row></sheetData></worksheet>");
+        }
+        return new ByteArrayInputStream(bytes.toByteArray());
+    }
 }

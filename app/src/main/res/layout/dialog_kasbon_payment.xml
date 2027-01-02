@@ -66,43 +66,22 @@
             app:chipSpacingHorizontal="8dp"
             app:chipSpacingVertical="4dp" />
 
-        <!-- Input Nominal + Tombol Bayar Lunas -->
-        <LinearLayout
+        <!-- Input Nominal Pembayaran (pintasan Lunasi ada di chipGroupKasbonQuickAmounts di atas) -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.Dokan.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:hint="Nominal Bayar Cicilan (Rp)">
 
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Dokan.TextInputLayout"
-                android:layout_width="0dp"
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etKasbonPayAmount"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="Nominal Bayar Cicilan (Rp)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etKasbonPayAmount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFeatureSettings="tnum"
-                    android:inputType="number"
-                    android:textColor="@color/dokan_text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnKasbonPayFullShortcut"
-                style="@style/Widget.Dokan.Button.Tonal"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/touch_target_min"
-                android:layout_marginStart="8dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="@dimen/touch_target_min"
-                android:paddingHorizontal="12dp"
-                android:text="Bayar Lunas"
-                android:textSize="12sp" />
-        </LinearLayout>
+                android:fontFeatureSettings="tnum"
+                android:inputType="number"
+                android:textColor="@color/dokan_text" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
             android:layout_width="match_parent"

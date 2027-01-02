@@ -41,7 +41,6 @@ import com.nata.pos.core.data.local.entity.StoreEntity;
 import com.nata.pos.core.data.local.entity.UserEntity;
 import com.nata.pos.core.data.local.model.ProductWithUnits;
 import com.nata.pos.core.data.repository.InventoryRepository;
-import com.nata.pos.core.domain.RbacGuard;
 import com.nata.pos.core.service.KulakanFormatter;
 import com.nata.pos.core.util.CsvParser;
 import com.nata.pos.core.util.ProductWorkbook;
@@ -182,8 +181,6 @@ public class BarangFragment extends Fragment {
             @Override public void onEdit(@NonNull ProductWithUnits item) { showProductFormDialog(item); }
             @Override public void onArchiveToggle(@NonNull ProductWithUnits item) { toggleArchive(item); }
         });
-        UserEntity curUser = viewModel.getUserValue();
-        adapter.setShowCostPrice(curUser != null && RbacGuard.canAccessProfile(curUser.role));
         int spanCount = getResources().getInteger(R.integer.inventory_grid_columns);
         rv.setLayoutManager(spanCount > 1
                 ? new GridLayoutManager(requireContext(), spanCount)
@@ -228,8 +225,6 @@ public class BarangFragment extends Fragment {
 
         Integer initVer = viewModel.getDataVersion().getValue();
         lastObservedDataVersion = initVer != null ? initVer : 0;
-        viewModel.getCurrentUser().observe(getViewLifecycleOwner(), u ->
-                adapter.setShowCostPrice(u != null && RbacGuard.canAccessProfile(u.role)));
         viewModel.getDataVersion().observe(getViewLifecycleOwner(), v -> {
             int ver = v != null ? v : 0;
             if (ver == lastObservedDataVersion) return;
@@ -816,25 +811,40 @@ public class BarangFragment extends Fragment {
 
         final boolean isBulk = item.isBulkQuarterKg();
         Runnable updateDelta = () -> {
-            int qty = (int) parseLongOrZero(etQty);
-            int conv = selectedUnit[0] != null ? selectedUnit[0].conversionQty : 1;
-            int deltaBase = Math.max(0, qty) * conv;
-            int oldStock = item.product.stockQty;
-            int nextStock = isReturn[0] ? (oldStock - deltaBase) : (oldStock + deltaBase);
+            long rawQty = Math.max(0L, parseLongOrZero(etQty));
+            long conv = selectedUnit[0] != null ? selectedUnit[0].conversionQty : 1L;
+            long oldStock = item.product.stockQty;
+            long deltaBase;
+            boolean overflow = false;
+            try {
+                deltaBase = Math.multiplyExact(rawQty, conv);
+                if (deltaBase > Integer.MAX_VALUE) overflow = true;
+            } catch (ArithmeticException e) {
+                deltaBase = Long.MAX_VALUE;
+                overflow = true;
+            }
+            if (overflow) {
+                tvDeltaPreview.setText("Jumlah melebihi batas maksimum stok.");
+                tvDeltaPreview.setBackgroundResource(R.drawable.bg_badge_danger);
+                tvDeltaPreview.setTextColor(requireContext().getColor(R.color.dokan_danger_on_bg));
+                return;
+            }
+            long nextStock = isReturn[0] ? (oldStock - deltaBase) : (oldStock + deltaBase);
             String sign = isReturn[0] ? "-" : "+";
-            if (isBulk) {
-                String oldLabel = UnitConverter.formatQuarterKgWeight(oldStock);
-                String deltaLabel = UnitConverter.formatQuarterKgWeight(deltaBase);
-                String nextLabel = nextStock < 0
-                        ? ("-" + UnitConverter.formatQuarterKgWeight(Math.abs(nextStock)))
-                        : UnitConverter.formatQuarterKgWeight(nextStock);
+            if (isBulk && oldStock <= Integer.MAX_VALUE && deltaBase <= Integer.MAX_VALUE
+                    && Math.abs(nextStock) <= Integer.MAX_VALUE) {
+                String oldLabel = UnitConverter.formatQuarterKgWeight((int) oldStock);
+                String deltaLabel = UnitConverter.formatQuarterKgWeight((int) deltaBase);
+                String nextLabel = nextStock < 0L
+                        ? ("-" + UnitConverter.formatQuarterKgWeight((int) Math.abs(nextStock)))
+                        : UnitConverter.formatQuarterKgWeight((int) nextStock);
                 tvDeltaPreview.setText("Pratinjau stok: " + oldLabel
                         + " (" + sign + deltaLabel + ") → " + nextLabel);
             } else {
                 tvDeltaPreview.setText("Pratinjau stok: " + oldStock + " " + item.product.baseUnit
                         + " (" + sign + deltaBase + ") → " + nextStock + " " + item.product.baseUnit);
             }
-            if (isReturn[0]) {
+            if (isReturn[0] || nextStock > Integer.MAX_VALUE) {
                 tvDeltaPreview.setBackgroundResource(R.drawable.bg_badge_danger);
                 tvDeltaPreview.setTextColor(requireContext().getColor(R.color.dokan_danger_on_bg));
             } else {
@@ -919,7 +929,18 @@ public class BarangFragment extends Fragment {
             ProductUnitEntity unit = selectedUnit[0];
             int conv = unit != null ? unit.conversionQty : 1;
             String uName = unit != null ? unit.unitName : item.product.baseUnit;
-            int qty = (int) parseLongOrZero(etQty);
+            final int qty;
+            try {
+                qty = ProductFormDialogHelper.parseBoundedNonNegativeInt(readText(etQty), "Jumlah");
+                if (qty <= 0) {
+                    Toast.makeText(requireContext(), "Jumlah harus lebih dari 0.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Math.multiplyExact(qty, conv);
+            } catch (IllegalArgumentException | ArithmeticException ex) {
+                Toast.makeText(requireContext(), "Jumlah melebihi batas perhitungan stok.", Toast.LENGTH_LONG).show();
+                return;
+            }
             String note = readText(etNote);
 
             InventoryRepository.ReturnReason reason = InventoryRepository.ReturnReason.DAMAGED;

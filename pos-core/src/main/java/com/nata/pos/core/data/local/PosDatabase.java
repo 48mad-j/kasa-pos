@@ -66,13 +66,37 @@ public abstract class PosDatabase extends RoomDatabase {
     public static final int SCHEMA_VERSION = 4;
     public static final String DATABASE_NAME = "nata_pos_java.db";
 
-    /** Migrasi eksplisit non-destruktif v3 -> v4: menambah kolom foto produk opsional. */
+    /**
+     * Migrasi eksplisit non-destruktif v3 -> v4: menambah kolom foto produk opsional.
+     *
+     * <p>Partial unique index {@code idx_products_barcode_active} dibuat lewat {@link Callback}
+     * (bukan anotasi {@code @Entity}) sehingga harus dihapus sementara sebelum validasi skema
+     * Room pasca-migrasi berjalan, lalu langsung dibuat ulang oleh {@code Callback.onOpen()}.
+     */
     public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
-            db.execSQL("ALTER TABLE products ADD COLUMN photo_path TEXT");
+            db.execSQL("DROP INDEX IF EXISTS idx_products_barcode_active");
+            if (!hasColumn(db, "products", "photo_path")) {
+                db.execSQL("ALTER TABLE products ADD COLUMN photo_path TEXT");
+            }
         }
     };
+
+    private static boolean hasColumn(
+            @NonNull SupportSQLiteDatabase db,
+            @NonNull String tableName,
+            @NonNull String columnName) {
+        try (android.database.Cursor c = db.query("PRAGMA table_info(" + tableName + ")")) {
+            int nameIdx = c.getColumnIndex("name");
+            while (c.moveToNext()) {
+                if (nameIdx >= 0 && columnName.equalsIgnoreCase(c.getString(nameIdx))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     private static volatile PosDatabase instance;
 

@@ -167,6 +167,18 @@ public final class ProductFormDialogHelper {
         return whole + ".75";
     }
 
+    /** Memvalidasi input angka non-negatif agar tidak overflow saat dikonversi ke {@code int}. */
+    public static int parseBoundedNonNegativeInt(@NonNull String raw, @NonNull String fieldLabel) {
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return 0;
+        Long val = CurrencyFormatter.parseRupiah(trimmed);
+        if (val == null || val < 0L || val > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    fieldLabel + " harus berupa bilangan bulat antara 0 sampai " + Integer.MAX_VALUE + ".");
+        }
+        return val.intValue();
+    }
+
     private static long roundUpToStep(long value, long step) {
         if (value <= 0L || step <= 1L) return Math.max(0L, value);
         long rem = value % step;
@@ -295,6 +307,7 @@ public final class ProductFormDialogHelper {
         final String[] existingPhotoPath = {existing != null ? existing.product.photoPath : null};
         final Uri[] pendingPickedPhotoUri = {null};
         final boolean[] photoRemoved = {false};
+        final Dialog[] activeChildDialog = {null};
         final AtomicLong photoPreviewSeq = new AtomicLong(0L);
         final int previewPx = Math.max(144, Math.round(72f * ctx.getResources().getDisplayMetrics().density * 2f));
 
@@ -431,6 +444,9 @@ public final class ProductFormDialogHelper {
         };
 
         View.OnClickListener openDatePicker = v -> {
+            if (activeChildDialog[0] != null && activeChildDialog[0].isShowing()) {
+                activeChildDialog[0].dismiss();
+            }
             LocalDate initial = LocalDate.now();
             if (selectedExpiryIso[0] != null && !selectedExpiryIso[0].trim().isEmpty()) {
                 try {
@@ -448,6 +464,10 @@ public final class ProductFormDialogHelper {
                     initial.getYear(),
                     initial.getMonthValue() - 1,
                     initial.getDayOfMonth());
+            picker.setOnDismissListener(d -> {
+                if (activeChildDialog[0] == picker) activeChildDialog[0] = null;
+            });
+            activeChildDialog[0] = picker;
             picker.show();
         };
         etExpiry.setOnClickListener(openDatePicker);
@@ -602,6 +622,10 @@ public final class ProductFormDialogHelper {
         syncPhotoPreview.run();
 
         sheet.setOnDismissListener(d -> {
+            if (activeChildDialog[0] != null && activeChildDialog[0].isShowing()) {
+                activeChildDialog[0].dismiss();
+            }
+            activeChildDialog[0] = null;
             photoBridge.clearPendingPhotoCallback();
             if (onDismiss != null) onDismiss.run();
         });
@@ -686,14 +710,16 @@ public final class ProductFormDialogHelper {
                         String convStr = row.etConv.getText().toString().trim();
                         String priceStr = row.etPrice.getText().toString().trim();
                         if (uName.isEmpty() && convStr.isEmpty() && priceStr.isEmpty()) continue;
+                        int convQty = parseBoundedNonNegativeInt(
+                                convStr, "Isi satuan " + (uName.isEmpty() ? "tambahan" : uName));
                         drafts.add(new InventoryRepository.ProductUnitDraft(
-                                row.unitId, uName, (int) parseRawLong(convStr), parseRawLong(priceStr)));
+                                row.unitId, uName, convQty, parseRawLong(priceStr)));
                     }
                     prodBaseUnit = readText(etBaseUnit);
                     prodCost = parseLongOrZero(etCost);
                     prodSell = parseLongOrZero(etSell);
-                    prodStock = (int) parseLongOrZero(etStock);
-                    prodMinStock = (int) parseLongOrZero(etMinStock);
+                    prodStock = parseBoundedNonNegativeInt(readText(etStock), "Jumlah stok");
+                    prodMinStock = parseBoundedNonNegativeInt(readText(etMinStock), "Pengingat stok tipis");
 
                     if (quickAddFromKasir && prodStock < 1) {
                         Toast.makeText(ctx,
@@ -703,7 +729,6 @@ public final class ProductFormDialogHelper {
                         return;
                     }
                 }
-
                 final String prodExpiry = selectedExpiryIso[0];
                 final Uri pickedUriSnapshot = pendingPickedPhotoUri[0];
                 final String existingPathSnapshot = existingPhotoPath[0];

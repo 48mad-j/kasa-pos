@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Preview Redesign Total UX: KASA POS Buku Kas Tinta &amp; Kertas</title>
+  <link rel="icon" type="image/png" href="kasa-logo.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="vp-phone text-normal">
@@ -84,7 +85,7 @@
             <span id="setupPrevMono" class="monogram-box-sm" aria-hidden="true">TS</span>
             <div class="setup-prev-meta">
               <strong id="setupPrevStore">Toko Sembako Simulasi</strong>
-              <span id="setupPrevMeta">Pemilik: Hendra (Simulasi) · Plan Free (Lokal)</span>
+              <span id="setupPrevMeta">Pemilik: Hendra (Simulasi) · Offline Lokal</span>
             </div>
             <span class="stamp-tag is-green">Offline</span>
           </div>
@@ -105,19 +106,6 @@
                 <div class="field-row">
                   <label class="field-label" for="setupMasterPin">PIN Master (4 digit)</label>
                   <input id="setupMasterPin" class="field-input tnum" type="password" inputmode="numeric" maxlength="4" value="1234" required>
-                </div>
-              </div>
-              <div class="field-row">
-                <span class="field-label">Pilih paket operasional</span>
-                <div class="plan-pick-grid" role="radiogroup" aria-label="Pilih paket operasional">
-                  <button type="button" class="plan-pick-card is-selected" data-setup-plan="FREE" aria-pressed="true">
-                    <strong>Plan Free</strong>
-                    <span>100% lokal di 1 perangkat · backup JSON manual</span>
-                  </button>
-                  <button type="button" class="plan-pick-card" data-setup-plan="PRO" aria-pressed="false">
-                    <strong>Plan Pro</strong>
-                    <span>Multi-perangkat · outbox sinkronisasi cloud</span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -183,7 +171,7 @@
               <span id="loginRoleScopeDesc">Akses penuh 4 tab: Kasir, Stok, Riwayat + Void, dan Profil Master.</span>
             </div>
 
-            <p id="loginPlanMeta" class="login-plan-meta">Offline (Plan Free) · 1 perangkat · PIN simulasi: 1234</p>
+            <p id="loginPlanMeta" class="login-plan-meta">100% Offline · 1 perangkat · PIN simulasi: 1234</p>
           </div>
 
           <div class="login-pad-pane">
@@ -449,7 +437,7 @@
                       <span id="profilMonogram" class="monogram-box-sm is-amber" aria-hidden="true">TS</span>
                       <div class="owner-store-meta">
                         <strong id="profilStoreName">Toko Sembako Simulasi</strong>
-                        <span id="profilStoreMeta">Hendra (Master) · Plan Free · Offline</span>
+                        <span id="profilStoreMeta">Hendra (Master) · Offline Lokal</span>
                       </div>
                     </div>
                     <button type="button" id="btnProfilEditHero" class="btn-dark-pill">Edit toko</button>
@@ -517,10 +505,10 @@
                       </span>
                       <span class="menu-chevron" aria-hidden="true">›</span>
                     </button>
-                    <button type="button" class="menu-row" data-owner-panel="backupPlan">
+                    <button type="button" class="menu-row" data-owner-panel="backup">
                       <span class="menu-row-text">
-                        <strong>Backup lokal JSON &amp; paket</strong>
-                        <span>Skema DB v3, Plan Free/Pro, dan reset toko</span>
+                        <strong>Backup lokal JSON</strong>
+                        <span>Skema DB lokal offline dan reset toko</span>
                       </span>
                       <span class="menu-chevron" aria-hidden="true">›</span>
                     </button>

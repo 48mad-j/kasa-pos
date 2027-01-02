@@ -143,6 +143,119 @@ public final class ReceiptFormatter {
     }
 
     /**
+     * Menyusun pratinjau teks kertas thermal 58mm (32 kol) / 80mm (48 kol)
+     * yang konsisten dengan payload ESC/POS (termasuk wrapping & watermark VOID).
+     */
+    @NonNull
+    public static String formatThermalPreview(
+            @NonNull CheckoutRepository.CheckoutReceipt receipt,
+            @Nullable Integer paperSizeOverride) {
+        int size = paperSizeOverride != null ? paperSizeOverride : receipt.store.paperSize;
+        int width = size == PosConstants.PAPER_SIZE_80MM ? 48 : 32;
+        String divider = repeatChar('-', width);
+        TransactionEntity trx = receipt.transaction;
+        boolean isVoid = PosConstants.TransactionStatus.VOID.equals(trx.status);
+
+        String safeStoreName = safeTrim(receipt.store.storeName).isEmpty() ? "TOKO" : safeTrim(receipt.store.storeName);
+        String header = safeTrim(receipt.store.receiptHeader).isEmpty()
+                ? safeStoreName.toUpperCase(Locale.ROOT)
+                : safeTrim(receipt.store.receiptHeader);
+        String footer = safeTrim(receipt.store.receiptFooter).isEmpty()
+                ? "Terima kasih telah berbelanja!"
+                : safeTrim(receipt.store.receiptFooter);
+
+        StringBuilder sb = new StringBuilder();
+        for (String line : wrapText(header, width, 2)) {
+            sb.append(line).append('\n');
+        }
+        String safeAddress = safeTrim(receipt.store.address);
+        if (!safeAddress.isEmpty()) {
+            for (String line : wrapText(safeAddress, width, 2)) {
+                sb.append(line).append('\n');
+            }
+        }
+        if (isVoid) {
+            sb.append("[STATUS: VOID - DIBATALKAN]\n");
+        }
+        sb.append(divider).append('\n');
+        for (String line : wrapText("No   : " + trx.invoiceNo, width, 2)) {
+            sb.append(line).append('\n');
+        }
+        sb.append("Tgl  : ").append(formatReceiptTimestamp(trx.trxDate)).append('\n');
+        for (String line : wrapText("Kasir: " + receipt.cashierName, width, 2)) {
+            sb.append(line).append('\n');
+        }
+        sb.append(divider).append('\n');
+
+        for (TransactionItemEntity item : receipt.items) {
+            for (String nameLine : wrapText(item.productNameSnapshot, width, 2)) {
+                sb.append(nameLine).append('\n');
+            }
+            String qtyPrice = item.qty + " " + item.unitNameSnapshot + " x "
+                    + CurrencyFormatter.formatRupiah(item.sellPriceSnapshot);
+            appendLeftRight(sb, qtyPrice, CurrencyFormatter.formatRupiah(item.lineSubtotal), width);
+            if (item.itemDiscount > 0L) {
+                appendLeftRight(sb, "  Diskon item", "-" + CurrencyFormatter.formatRupiah(item.itemDiscount), width);
+            }
+        }
+
+        sb.append(divider).append('\n');
+        appendLeftRight(sb, "Subtotal", CurrencyFormatter.formatRupiah(trx.subtotal), width);
+        if (trx.discountAmount > 0L) {
+            appendLeftRight(sb, "Diskon Nota", "-" + CurrencyFormatter.formatRupiah(trx.discountAmount), width);
+        }
+        appendLeftRight(sb, "TOTAL", CurrencyFormatter.formatRupiah(trx.totalAmount), width);
+        appendLeftRight(sb, "Metode", trx.paymentMethod, width);
+        if (PosConstants.PaymentMethod.TUNAI.equals(trx.paymentMethod)) {
+            appendLeftRight(sb, "Bayar", CurrencyFormatter.formatRupiah(trx.paidAmount), width);
+            appendLeftRight(sb, "Kembali", CurrencyFormatter.formatRupiah(trx.changeAmount), width);
+        } else if (PosConstants.PaymentMethod.KASBON.equals(trx.paymentMethod) && receipt.kasbon != null) {
+            appendLeftRight(sb, "Pelanggan", receipt.kasbon.customerName, width);
+        }
+        if (isVoid && trx.voidReason != null && !trx.voidReason.trim().isEmpty()) {
+            for (String line : wrapText("Alasan Void: " + trx.voidReason.trim(), width, 2)) {
+                sb.append(line).append('\n');
+            }
+        }
+        sb.append(divider).append('\n');
+        List<String> footerLines = wrapText(footer, width, 2);
+        for (int i = 0; i < footerLines.size(); i++) {
+            sb.append(footerLines.get(i));
+            if (i + 1 < footerLines.size()) sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static void appendLeftRight(
+            @NonNull StringBuilder sb,
+            @NonNull String left,
+            @NonNull String right,
+            int width) {
+        if (width <= 0) return;
+        String cleanLeft = sanitizeAscii(left).trim();
+        String cleanRight = sanitizeAscii(right).trim();
+        if (cleanLeft.length() + cleanRight.length() + 1 <= width) {
+            sb.append(cleanLeft)
+                    .append(repeatChar(' ', width - cleanLeft.length() - cleanRight.length()))
+                    .append(cleanRight)
+                    .append('\n');
+            return;
+        }
+        if (!cleanLeft.isEmpty()) {
+            for (String line : wrapText(cleanLeft, width, 2)) {
+                sb.append(line).append('\n');
+            }
+        }
+        if (cleanRight.length() <= width) {
+            sb.append(repeatChar(' ', width - cleanRight.length())).append(cleanRight).append('\n');
+        } else {
+            for (String line : wrapText(cleanRight, width, 2)) {
+                sb.append(line).append('\n');
+            }
+        }
+    }
+
+    /**
      * Menghasilkan payload byte ESC/POS untuk printer thermal Bluetooth 58mm (32 char)
      * atau 80mm (48 char) dengan pemotongan nama produk maksimal 2 baris.
      */

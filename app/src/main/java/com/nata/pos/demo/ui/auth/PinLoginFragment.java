@@ -190,8 +190,7 @@ public class PinLoginFragment extends Fragment {
                 if (progressLoading != null) progressLoading.setVisibility(View.GONE);
                 tvStoreName.setText(store.storeName);
                 tvStoreMonogram.setText(MainActivity.extractInitials(store.storeName));
-                String planLabel = PosConstants.PlanType.PRO.equals(store.planType) ? "Plan Pro" : "Plan Free";
-                tvPlanPill.setText("Offline (" + planLabel + ") · 1 Perangkat");
+                tvPlanPill.setText("100% Offline · 1 Perangkat");
 
                 ownerUser = owner;
                 canUseBiometric = bioPref

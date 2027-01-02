@@ -90,12 +90,16 @@ public class ProfilFragment extends Fragment {
         AUDIT_LOGS("Riwayat Aktivitas Stok & Harga"),
         RECEIPT_TEMPLATE("Template Struk (58mm / 80mm)"),
         BLUETOOTH("Scanner & Printer Bluetooth"),
-        BACKUP_PLAN("Cadangan Data & Paket"),
-        DIAGNOSTICS("Log Gangguan Aplikasi");
+        BACKUP("Cadangan Data"),
+        DIAGNOSTICS("Log Gangguan Aplikasi"),
+        PRIVACY_POLICY("Kebijakan Privasi");
 
         final String title;
         OwnerPanel(String title) { this.title = title; }
     }
+
+    private static final String PRIVACY_POLICY_URL =
+            "https://48mad-j.github.io/kasa-pos/privacy-policy.html";
 
     private PosAppViewModel viewModel;
     private final ReceiptPrinter printer = new ReceiptPrinter(this);
@@ -207,8 +211,9 @@ public class ProfilFragment extends Fragment {
         menuRows.put(OwnerPanel.AUDIT_LOGS, view.findViewById(R.id.menuAuditLog));
         menuRows.put(OwnerPanel.RECEIPT_TEMPLATE, view.findViewById(R.id.menuReceiptTemplate));
         menuRows.put(OwnerPanel.BLUETOOTH, view.findViewById(R.id.menuBluetoothPrinter));
-        menuRows.put(OwnerPanel.BACKUP_PLAN, view.findViewById(R.id.menuBackupPlan));
+        menuRows.put(OwnerPanel.BACKUP, view.findViewById(R.id.menuBackup));
         menuRows.put(OwnerPanel.DIAGNOSTICS, view.findViewById(R.id.menuDiagnostics));
+        menuRows.put(OwnerPanel.PRIVACY_POLICY, view.findViewById(R.id.menuPrivacyPolicy));
 
         for (Map.Entry<OwnerPanel, View> entry : menuRows.entrySet()) {
             if (entry.getValue() != null) {
@@ -226,10 +231,6 @@ public class ProfilFragment extends Fragment {
                 ((MainActivity) getActivity()).startOnboardingTour();
             }
         });
-        View menuResetStore = view.findViewById(R.id.menuResetStore);
-        if (menuResetStore != null) {
-            menuResetStore.setOnClickListener(v -> showResetStoreDialog());
-        }
         btnProfilLogout.setOnClickListener(v -> {
             if (viewModel.isAppLockEnabledValue()) {
                 viewModel.logoutToPinScreen();
@@ -356,11 +357,14 @@ public class ProfilFragment extends Fragment {
             case BLUETOOTH:
                 bindBluetoothPrinterView(mountInHost(inflater, R.layout.sheet_bluetooth));
                 break;
-            case BACKUP_PLAN:
-                bindBackupAndPlanView(mountInHost(inflater, R.layout.sheet_backup_plan));
+            case BACKUP:
+                bindBackupView(mountInHost(inflater, R.layout.sheet_backup));
                 break;
             case DIAGNOSTICS:
                 bindDiagnosticsView(mountInHost(inflater, R.layout.sheet_diagnostics));
+                break;
+            case PRIVACY_POLICY:
+                bindPrivacyPolicyView(mountInHost(inflater, R.layout.sheet_privacy_policy));
                 break;
         }
     }
@@ -453,7 +457,7 @@ public class ProfilFragment extends Fragment {
                     }
                 }
                 tvHeroStore.setText(s.storeName);
-                tvHeroMeta.setText("Pemilik · " + user.fullName + " · Plan " + s.planType + " · Offline");
+                tvHeroMeta.setText("Pemilik · " + user.fullName + " · Offline Lokal");
                 if (tvKpiOmzet != null) {
                     tvKpiOmzet.setText(CurrencyFormatter.formatRupiah(rep.grossRevenue));
                 }
@@ -509,26 +513,36 @@ public class ProfilFragment extends Fragment {
             btnExportPdf.setEnabled(false);
             btnExportExcel.setEnabled(false);
             viewModel.runIo(() -> {
-                ProfitLossReportService.MonthlyProfitLossReport r = viewModel.getReportService()
-                        .generateMonthlyReport(store.storeId, user.userId, user.role, ym.getYear(), ym.getMonthValue());
-                mainHandler.post(() -> {
-                    if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
-                    reportHolder[0] = r;
-                    btnExportPdf.setEnabled(!isExportingReport);
-                    btnExportExcel.setEnabled(!isExportingReport);
-                    tvPeriod.setText(r.periodLabel);
-                    tvNet.setText(CurrencyFormatter.formatRupiah(r.netProfit));
-                    tvStats.setText(r.completedCount + " transaksi selesai · " + r.voidedCount + " Void");
-                    tvReceivables.setText(CurrencyFormatter.formatRupiah(r.uncollectedReceivables)
-                            + " (" + r.unpaidKasbons.size() + " pelanggan)");
+                try {
+                    ProfitLossReportService.MonthlyProfitLossReport r = viewModel.getReportService()
+                            .generateMonthlyReport(store.storeId, user.userId, user.role, ym.getYear(), ym.getMonthValue());
+                    mainHandler.post(() -> {
+                        if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
+                        reportHolder[0] = r;
+                        btnExportPdf.setEnabled(!isExportingReport);
+                        btnExportExcel.setEnabled(!isExportingReport);
+                        tvPeriod.setText(r.periodLabel);
+                        tvNet.setText(CurrencyFormatter.formatRupiah(r.netProfit));
+                        tvStats.setText(r.completedCount + " transaksi selesai · " + r.voidedCount + " Void");
+                        tvReceivables.setText(CurrencyFormatter.formatRupiah(r.uncollectedReceivables)
+                                + " (" + r.unpaidKasbons.size() + " pelanggan)");
 
-                    String summary = "Omzet Kotor   : " + CurrencyFormatter.formatRupiah(r.grossRevenue) + "\n"
-                            + "Total Diskon  : -" + CurrencyFormatter.formatRupiah(r.totalDiscount) + "\n"
-                            + "Total HPP     : -" + CurrencyFormatter.formatRupiah(r.totalHpp) + "\n"
-                            + "Laba Bersih   : " + CurrencyFormatter.formatRupiah(r.netProfit);
-                    tvBreakdown.setText(summary);
-                    chart.setBuckets(r.weeklyProfits);
-                });
+                        String summary = "Omzet Kotor   : " + CurrencyFormatter.formatRupiah(r.grossRevenue) + "\n"
+                                + "Total Diskon  : -" + CurrencyFormatter.formatRupiah(r.totalDiscount) + "\n"
+                                + "Total HPP     : -" + CurrencyFormatter.formatRupiah(r.totalHpp) + "\n"
+                                + "Laba Bersih   : " + CurrencyFormatter.formatRupiah(r.netProfit);
+                        tvBreakdown.setText(summary);
+                        chart.setBuckets(r.weeklyProfits);
+                    });
+                } catch (Exception e) {
+                    KasaDiagnosticsLog.log(KasaDiagnosticsLog.Category.ASYNC,
+                            "Gagal memuat laporan laba/rugi: " + e.getMessage(), true);
+                    mainHandler.post(() -> {
+                        if (!isAdded() || getView() == null || seq != reportSeq.get()) return;
+                        Toast.makeText(requireContext(),
+                                "Gagal memuat laporan: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
             });
         };
 
@@ -957,7 +971,7 @@ public class ProfilFragment extends Fragment {
             int width = is80 ? 48 : 32;
             String div = new String(new char[width]).replace('\0', '-');
             String hdr = readText(etHeader);
-            if (hdr.isEmpty()) hdr = store.storeName.toUpperCase();
+            if (hdr.isEmpty()) hdr = store.storeName.toUpperCase(java.util.Locale.ROOT);
             String ftr = readText(etFooter);
             if (ftr.isEmpty()) ftr = "Terima kasih telah berbelanja!";
 
@@ -1188,24 +1202,9 @@ public class ProfilFragment extends Fragment {
         v.post(loadPrinterState[0]);
     }
 
-    /** Panel 7: Backup Lokal JSON (DB v4), Paket Free/Pro, & Reset Toko. */
-    private void bindBackupAndPlanView(@NonNull View v) {
-        StoreEntity store = viewModel.getStoreValue();
-        if (store == null) return;
-
-        boolean isPro = PosConstants.PlanType.PRO.equals(store.planType);
-        TextView tvFreeBadge = v.findViewById(R.id.tvBadgePlanFree);
-        TextView tvProBadge = v.findViewById(R.id.tvBadgePlanPro);
-        if (isPro) {
-            tvFreeBadge.setText("Tersedia");
-            tvFreeBadge.setBackgroundResource(R.drawable.bg_dokan_segmented);
-            tvFreeBadge.setTextColor(requireContext().getColor(R.color.dokan_muted_on_soft));
-            tvProBadge.setText("Aktif");
-            tvProBadge.setBackgroundResource(R.drawable.bg_badge_success);
-            tvProBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
-        } else {
-            tvFreeBadge.setTextColor(requireContext().getColor(R.color.dokan_success));
-        }
+    /** Panel 7: Backup Lokal JSON (DB v4) & Reset Toko. */
+    private void bindBackupView(@NonNull View v) {
+        if (viewModel.getStoreValue() == null) return;
 
         v.findViewById(R.id.btnBackupExport).setOnClickListener(b -> startBackupExport());
         v.findViewById(R.id.btnBackupRestore).setOnClickListener(b -> {
@@ -1467,6 +1466,7 @@ public class ProfilFragment extends Fragment {
                         try {
                             viewModel.getBackupService().resetLocalStore(user.userId, user.role, pin);
                             OnboardingTourPrefs.clearPending(appContext);
+                            StoreMediaHelper.clearAllLocalMedia(appContext);
                             viewModel.onStoreResetCompleted();
                             mainHandler.post(() -> {
                                 isRestoringOrResetting = false;
@@ -1484,6 +1484,22 @@ public class ProfilFragment extends Fragment {
                 })
                 .show();
         trackDialog(dialog);
+    }
+
+    private void bindPrivacyPolicyView(@NonNull View v) {
+        View btnOpenWeb = v.findViewById(R.id.btnOpenPrivacyWeb);
+        if (btnOpenWeb != null) {
+            btnOpenWeb.setOnClickListener(btn -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL));
+                    startActivity(intent);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(requireContext(),
+                            "Tidak ditemukan browser untuk membuka halaman web kebijakan privasi.",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     private void shareFileUri(@NonNull String subject, @NonNull String mimeType, @NonNull Uri fileUri) {

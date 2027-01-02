@@ -43,8 +43,11 @@ public final class ReceiptPrinter {
             Runnable action = pending;
             pending = null;
             if (host.getView() == null) return;
-            if (granted && action != null) action.run();
-            else message("Izinkan akses perangkat sekitar di pengaturan aplikasi untuk memakai printer.");
+            if (granted) {
+                if (action != null) action.run();
+            } else {
+                message("Izinkan akses perangkat sekitar di pengaturan aplikasi untuk memakai printer.");
+            }
         });
     }
 
@@ -70,7 +73,9 @@ public final class ReceiptPrinter {
     @SuppressLint("MissingPermission")
     public static List<String[]> paired(Context context) throws IOException {
         List<String[]> list = new ArrayList<>();
-        for (BluetoothDevice device : adapter(context).getBondedDevices()) {
+        java.util.Set<BluetoothDevice> bonded = adapter(context).getBondedDevices();
+        if (bonded == null) return list;
+        for (BluetoothDevice device : bonded) {
             if (device.getType() == BluetoothDevice.DEVICE_TYPE_LE) continue;
             String name = device.getName();
             list.add(new String[]{name == null ? "Perangkat Bluetooth" : name, device.getAddress()});

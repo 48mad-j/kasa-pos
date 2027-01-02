@@ -437,4 +437,39 @@ public class DomainAndUtilsTest {
         assertEquals(48_000L, cart.getState().orderDiscount);
         assertEquals(0L, cart.getState().getTotalAmount());
     }
+
+    @Test
+    public void receiptFormatter_formatThermalPreview_matchesEscPosAndShowsVoidWatermark() {
+        StoreEntity store = new StoreEntity("s-1", "Warung KASA");
+        store.address = "Jl. Kenanga No. 5";
+        store.paperSize = PosConstants.PAPER_SIZE_58MM;
+
+        TransactionEntity trx = new TransactionEntity(
+                "t-preview", "s-1", "NATA-D1-261125-0010", "u-1",
+                "2026-11-25T03:05:00Z", 135_000L, 130_000L, 150_000L, PosConstants.PaymentMethod.TUNAI);
+        trx.discountAmount = 5_000L;
+        trx.changeAmount = 20_000L;
+        trx.status = PosConstants.TransactionStatus.VOID;
+        trx.voidReason = "Salah input satuan";
+
+        TransactionItemEntity item = new TransactionItemEntity(
+                "i-1", "t-preview", "p-1", "Minyak Goreng Kemasan Botol 2L", "Botol",
+                1, 1, 137_000L, 120_000L, 2_000L, 135_000L);
+
+        CheckoutRepository.CheckoutReceipt receipt = new CheckoutRepository.CheckoutReceipt(
+                trx, Collections.singletonList(item), store, "Pemilik", null);
+
+        String preview58 = ReceiptFormatter.formatThermalPreview(receipt, PosConstants.PAPER_SIZE_58MM);
+        assertTrue(preview58.contains("WARUNG KASA"));
+        assertTrue(preview58.contains("[STATUS: VOID - DIBATALKAN]"));
+        assertTrue(preview58.contains("Alasan Void: Salah input satuan"));
+        assertTrue(preview58.contains("Rp135.000"));
+        assertTrue(preview58.contains("Rp130.000"));
+        assertTrue(preview58.contains("Rp20.000"));
+
+        // Every line must stay within 32 columns on 58mm paper
+        for (String line : preview58.split("\n")) {
+            assertTrue("Baris melebihi 32 kolom: " + line, line.length() <= 32);
+        }
+    }
 }
