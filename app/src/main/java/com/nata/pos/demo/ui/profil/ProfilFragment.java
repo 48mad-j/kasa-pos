@@ -90,11 +90,15 @@ public class ProfilFragment extends Fragment {
         RECEIPT_TEMPLATE("Template Struk (58mm / 80mm)"),
         BLUETOOTH("Scanner & Printer Bluetooth"),
         BACKUP("Cadangan Data"),
-        DIAGNOSTICS("Log Gangguan Aplikasi");
+        DIAGNOSTICS("Log Gangguan Aplikasi"),
+        PRIVACY_POLICY("Kebijakan Privasi");
 
         final String title;
         OwnerPanel(String title) { this.title = title; }
     }
+
+    private static final String PRIVACY_POLICY_URL =
+            "https://48mad-j.github.io/kasa-pos/privacy-policy.html";
 
     private PosAppViewModel viewModel;
     private final ReceiptPrinter printer = new ReceiptPrinter(this);
@@ -208,6 +212,7 @@ public class ProfilFragment extends Fragment {
         menuRows.put(OwnerPanel.BLUETOOTH, view.findViewById(R.id.menuBluetoothPrinter));
         menuRows.put(OwnerPanel.BACKUP, view.findViewById(R.id.menuBackup));
         menuRows.put(OwnerPanel.DIAGNOSTICS, view.findViewById(R.id.menuDiagnostics));
+        menuRows.put(OwnerPanel.PRIVACY_POLICY, view.findViewById(R.id.menuPrivacyPolicy));
 
         for (Map.Entry<OwnerPanel, View> entry : menuRows.entrySet()) {
             if (entry.getValue() != null) {
@@ -356,6 +361,9 @@ public class ProfilFragment extends Fragment {
                 break;
             case DIAGNOSTICS:
                 bindDiagnosticsView(mountInHost(inflater, R.layout.sheet_diagnostics));
+                break;
+            case PRIVACY_POLICY:
+                bindPrivacyPolicyView(mountInHost(inflater, R.layout.sheet_privacy_policy));
                 break;
         }
     }
@@ -1472,6 +1480,22 @@ public class ProfilFragment extends Fragment {
                 })
                 .show();
         trackDialog(dialog);
+    }
+
+    private void bindPrivacyPolicyView(@NonNull View v) {
+        View btnOpenWeb = v.findViewById(R.id.btnOpenPrivacyWeb);
+        if (btnOpenWeb != null) {
+            btnOpenWeb.setOnClickListener(btn -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL));
+                    startActivity(intent);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(requireContext(),
+                            "Tidak ditemukan browser untuk membuka halaman web kebijakan privasi.",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     private void shareFileUri(@NonNull String subject, @NonNull String mimeType, @NonNull Uri fileUri) {

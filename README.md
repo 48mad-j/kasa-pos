@@ -89,16 +89,28 @@ kasa-pos/
 │       │       └── common/             # WeeklyBarChartView, ZigZagEdgeView, ReportPdfExporter, StoreMediaHelper, KasaDiagnosticsLog
 │       └── res/                        # Layout ponsel, layout-sw600dp, layout-w840dp, values, values-night, drawable
 └── docs/
+    ├── privacy-policy.html             # Halaman Kebijakan Privasi publik (ID/EN) untuk Google Play Console
     ├── ERD_SCHEMA_JAVA.md              # Dokumentasi ERD & pemetaan tipe data Java
     ├── schema_sqlite.sql               # DDL SQLite murni
     ├── DESIGN_SYSTEM_ANDROID.md        # Panduan awal Material 3 Android
     ├── REDESIGN_BUKU_KAS.md            # Dokumen eksplorasi desain
     └── preview/                        # Pratinjau HTML/CSS/JS statis
+└── play-console-assets/
+    ├── app-icon-512x512.png            # Ikon Aplikasi Play Console (512x512, PNG 32-bit alpha)
+    └── feature-graphic-1024x500.png    # Grafis Unggulan Play Console (1024x500, PNG 24-bit tanpa alpha)
 ```
 
 ---
 
-## 4. Kebutuhan & Cara Menjalankan di Android Studio
+## 4. Aset & Kebijakan Privasi Google Play Console
+
+- **Kebijakan Privasi (Web):** [`docs/privacy-policy.html`](docs/privacy-policy.html) (dapat langsung dipublikasikan via GitHub Pages ke `https://48mad-j.github.io/kasa-pos/privacy-policy.html`) dan tersedia langsung di dalam aplikasi melalui **Profil > Kebijakan Privasi**.
+- **Ikon Aplikasi:** [`play-console-assets/app-icon-512x512.png`](play-console-assets/app-icon-512x512.png) (`512 × 512 px`, PNG 32-bit dengan alpha, `< 1024 KB`).
+- **Grafis Unggulan (Feature Graphic):** [`play-console-assets/feature-graphic-1024x500.png`](play-console-assets/feature-graphic-1024x500.png) (`1024 × 500 px`, PNG 24-bit tanpa alpha, `< 15 MB`).
+
+---
+
+## 5. Kebutuhan & Cara Menjalankan di Android Studio
 
 - **Android Studio** dengan **JDK 17+** (Gradle Wrapper `9.5.0`, AGP `9.3.1`).
 - **Android SDK:** `compileSdk 36`, `targetSdk 36`, `minSdk 26` (Android 8.0+).
@@ -111,7 +123,7 @@ Langkah menjalankan:
 
 ---
 
-## 5. Menggunakan `:pos-core` di Proyek Android Java Lain
+## 6. Menggunakan `:pos-core` di Proyek Android Java Lain
 
 1. Salin folder `pos-core/` ke root proyek Android Studio tujuan.
 2. Tambahkan `include(":pos-core")` pada `settings.gradle` (atau `settings.gradle.kts`).
@@ -119,7 +131,7 @@ Langkah menjalankan:
 
 ---
 
-## 6. Perintah Verifikasi (CLI)
+## 7. Perintah Verifikasi (CLI)
 
 Jalankan dari root folder proyek:
 
